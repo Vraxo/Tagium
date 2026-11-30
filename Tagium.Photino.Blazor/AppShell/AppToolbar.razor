@@ -14,6 +14,13 @@
     }
 
     <div class="toolbar-left">
+        <button type="button" class="btn-icon @(Settings.Current.LeftSidebarCollapsed ? "active" : "")"
+                @onclick="ToggleLeftSidebar"
+                title="@(Settings.Current.LeftSidebarCollapsed ? "Show sidebar (Ctrl+B)" : "Hide sidebar (Ctrl+B)")"
+                aria-label="@(Settings.Current.LeftSidebarCollapsed ? "Show sidebar" : "Hide sidebar")"
+                aria-pressed="@(Settings.Current.LeftSidebarCollapsed ? "true" : "false")">
+            <i class="fa-solid fa-align-left" aria-hidden="true"></i>
+        </button>
         @if (Settings.Current.InterfaceStyle == InterfaceStyle.Windows11)
         {
             <div class="fluent-page-heading">
@@ -139,6 +146,14 @@
 
         <button type="button" class="btn-icon" @onclick="OpenSettings" title="Settings" aria-label="Settings">
             <i class="fa-solid fa-gear" aria-hidden="true"></i>
+        </button>
+
+        <button type="button" class="btn-icon @(Settings.Current.RightSidebarCollapsed ? "active" : "")"
+                @onclick="ToggleRightSidebar"
+                title="@(Settings.Current.RightSidebarCollapsed ? "Show inspector (Ctrl+.)" : "Hide inspector (Ctrl+.)")"
+                aria-label="@(Settings.Current.RightSidebarCollapsed ? "Show inspector" : "Hide inspector")"
+                aria-pressed="@(Settings.Current.RightSidebarCollapsed ? "true" : "false")">
+            <i class="fa-solid fa-align-right" aria-hidden="true"></i>
         </button>
     </div>
 </div>

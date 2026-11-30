@@ -50,6 +50,8 @@ public class Settings
     public string SelectedTheme { get; set; } = "Default";
     public int LeftSidebarWidth { get; set; } = 250;
     public int RightSidebarWidth { get; set; } = 320;
+    public bool LeftSidebarCollapsed { get; set; }
+    public bool RightSidebarCollapsed { get; set; }
     public int Zoom { get; set; } = 100;
 
     private double _videoVolume = 1.0;
@@ -88,6 +90,8 @@ public class Settings
         SelectedTheme = other.SelectedTheme;
         LeftSidebarWidth = other.LeftSidebarWidth;
         RightSidebarWidth = other.RightSidebarWidth;
+        LeftSidebarCollapsed = other.LeftSidebarCollapsed;
+        RightSidebarCollapsed = other.RightSidebarCollapsed;
         Zoom = other.Zoom;
         VideoVolume = other.VideoVolume;
     }

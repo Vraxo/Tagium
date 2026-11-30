@@ -55,7 +55,7 @@ window.globalShortcuts = {
                     return;
                 }
 
-                if (['z', 'f', 't', 'r', '1', '2', '3'].includes(key)) {
+                if (['z', 'f', 't', 'r', '1', '2', '3', 'b', '.'].includes(key)) {
                     e.preventDefault();
                     dotNetRef.invokeMethodAsync('HandleGlobalKeyDown', key, true, e.shiftKey);
                 }
