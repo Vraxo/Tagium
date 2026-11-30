@@ -280,9 +280,10 @@ public partial class MainLayout : IDisposable
     /// </summary>
     private void OnExternalSettingsSaved()
     {
-        _ = InvokeAsync(() =>
+        _ = InvokeAsync(async () =>
         {
             SettingsManager.Reload();
+            await ApplyAppearanceAsync();
             StateHasChanged();
         });
     }
