@@ -1,0 +1,79 @@
+using System.Text;
+using Spectre.Console;
+using Spectre.Console.Cli;
+using Spectre.Console.Cli.Help;
+using Spectre.Console.Rendering;
+
+namespace Tagium.Cli;
+
+/// <summary>
+/// Spectre.Console.Cli 0.57.2 renders a branch row in the COMMANDS grid from the branch's
+/// Description, but nothing in the public configuration API ever sets it (IBranchConfigurator
+/// only exposes WithAlias), so 'tag', 'alias' and 'roots' show as bare lines. This help provider
+/// subclasses the built-in one and only re-renders the COMMANDS section, injecting fallback
+/// descriptions for branches; everything else (usage, options, arguments, examples, footer) is
+/// the stock Spectre output.
+/// </summary>
+public sealed class TagiumHelpProvider : HelpProvider
+{
+    private static readonly IReadOnlyDictionary<string, string> BranchDescriptions =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["tag"] = "Manage tags: create, rename, delete, assign, unassign.",
+            ["alias"] = "Manage tag aliases (aliases match in search and tag: queries).",
+            ["roots"] = "Manage library roots: list, add, remove, enable, disable.",
+        };
+
+    public TagiumHelpProvider(ICommandAppSettings settings)
+        : base(settings)
+    {
+    }
+
+    public override IEnumerable<IRenderable> GetCommands(ICommandModel model, ICommandInfo? command)
+    {
+        ICommandContainer commandContainer = command ?? (ICommandContainer)model;
+        bool isDefaultCommand = command?.IsDefaultCommand ?? false;
+
+        List<ICommandInfo> commands =
+            (isDefaultCommand ? model.Commands : commandContainer.Commands)
+                .Where(child => !child.IsHidden)
+                .ToList();
+        if (commands.Count == 0)
+        {
+            return Array.Empty<IRenderable>();
+        }
+
+        var result = new List<IRenderable> { new Text("\nCOMMANDS:\n") };
+
+        var grid = new Grid();
+        grid.AddColumn(new GridColumn { Padding = new Padding(4, 4), NoWrap = true });
+        grid.AddColumn(new GridColumn { Padding = new Padding(0, 0) });
+
+        foreach (ICommandInfo child in commands)
+        {
+            var line = new StringBuilder(child.Name);
+            string requiredArgs = string.Concat(child.Parameters
+                .OfType<ICommandArgument>()
+                .Where(argument => argument.IsRequired)
+                .OrderBy(argument => argument.Position)
+                .Select(argument => $" <{argument.Value}>"));
+            _ = line.Append(requiredArgs);
+
+            string? description = child.Description;
+            if (description is null && BranchDescriptions.TryGetValue(child.Name, out string? fallback))
+            {
+                description = fallback;
+            }
+
+            if (description is not null && TrimTrailingPeriod)
+            {
+                description = description.TrimEnd('.');
+            }
+
+            grid.AddRow(new Text(line.ToString().TrimEnd()), new Text(description ?? " "));
+        }
+
+        result.Add(grid);
+        return result;
+    }
+}
