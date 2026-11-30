@@ -1,4 +1,4 @@
-ï»¿using Dapper;
+﻿using Dapper;
 using Microsoft.Data.Sqlite;
 using Tagium.Core;
 

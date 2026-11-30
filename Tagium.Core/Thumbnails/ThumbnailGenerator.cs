@@ -1,4 +1,4 @@
-ï»¿using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace Tagium.Core.Thumbnails;

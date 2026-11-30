@@ -1,4 +1,4 @@
-ï»¿namespace Tagium.Core;
+﻿namespace Tagium.Core;
 
 [RegisterSingleton]
 public class UndoService

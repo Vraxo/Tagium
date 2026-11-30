@@ -1,4 +1,4 @@
-ï»¿using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using Tagium.Core.Files;
 using Tagium.Core.Settings;
