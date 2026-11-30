@@ -351,6 +351,35 @@
     gap: var(--space-2xs);
 }
 
+.color-custom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs, 8px);
+    margin-top: var(--space-xs, 8px);
+    padding-top: var(--space-xs, 8px);
+    border-top: 1px solid var(--border-color);
+}
+
+.color-custom-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    opacity: 0.85;
+    cursor: pointer;
+}
+
+.color-custom-input {
+    width: 48px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    cursor: pointer;
+}
+
 .swatch {
     width: 20px;
     height: 20px;
