@@ -17,11 +17,14 @@ public sealed class SearchCommand : AsyncCommand<SearchCommand.SearchSettings>
 
     public sealed class SearchSettings : CommandSettings
     {
-        [CommandArgument(0, "<query>")]
-        public string Query { get; set; } = string.Empty;
+        [CommandArgument(0, "[query]")]
+        public string? Query { get; set; }
 
         [CommandOption("-n|--limit <N>")]
         public int Limit { get; set; } = 20;
+
+        [CommandOption("--folder <path>")]
+        public string? Folder { get; set; }
 
         [CommandOption("--json")]
         public bool Json { get; set; }
@@ -29,9 +32,35 @@ public sealed class SearchCommand : AsyncCommand<SearchCommand.SearchSettings>
 
     public override async Task<int> ExecuteAsync(CommandContext context, SearchSettings settings, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(settings.Query))
+        bool folderMode = !string.IsNullOrWhiteSpace(settings.Folder);
+        string? folderPath = null;
+        if (folderMode)
         {
-            AnsiConsole.MarkupLine("[red]Provide a query, e.g. tagium search \"tag:wallpaper\".[/]");
+            if (!string.IsNullOrWhiteSpace(settings.Query))
+            {
+                AnsiConsole.MarkupLine("[red]--folder cannot be combined with a query.[/]");
+                return 1;
+            }
+
+            try
+            {
+                folderPath = Path.GetFullPath(settings.Folder!);
+            }
+            catch (Exception)
+            {
+                AnsiConsole.MarkupLine($"[red]Invalid folder path '{Markup.Escape(settings.Folder!)}'.[/]");
+                return 1;
+            }
+
+            if (!Directory.Exists(folderPath))
+            {
+                AnsiConsole.MarkupLine($"[red]Folder does not exist:[/] {Markup.Escape(folderPath)}");
+                return 1;
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(settings.Query))
+        {
+            AnsiConsole.MarkupLine("[red]Provide a query, e.g. tagium search \"tag:wallpaper\", or --folder <path>.[/]");
             return 1;
         }
 
@@ -41,7 +70,7 @@ public sealed class SearchCommand : AsyncCommand<SearchCommand.SearchSettings>
             return 1;
         }
 
-        List<FileEntry> matches = await Task.Run(() => _library.GetFiles(settings.Query));
+        List<FileEntry> matches = await Task.Run(() => _library.GetFiles(folderMode ? null : settings.Query, false, folderPath));
         int total = matches.Count;
         List<FileEntry> shown = matches.Take(settings.Limit).ToList();
 

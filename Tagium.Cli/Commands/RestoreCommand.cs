@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Tagium.Core;
@@ -21,15 +22,26 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
 
         [CommandOption("-y|--yes")]
         public bool Yes { get; set; }
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, RestoreSettings settings, CancellationToken cancellationToken)
     {
-        string source = Path.GetFullPath(settings.FilePath);
+        string source;
+        try
+        {
+            source = Path.GetFullPath(settings.FilePath);
+        }
+        catch (Exception)
+        {
+            return Fail(settings.Json, $"Invalid backup path '{settings.FilePath}'.");
+        }
+
         if (!File.Exists(source))
         {
-            AnsiConsole.MarkupLine($"[red]Backup file not found:[/] {Markup.Escape(source)}");
-            return 1;
+            return Fail(settings.Json, $"Backup file not found: {source}");
         }
 
         string tempDir = Path.Combine(Path.GetTempPath(), "tagium-restore-" + Guid.NewGuid().ToString("N"));
@@ -43,8 +55,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
             string cacheSnapshot = Path.Combine(tempDir, "cache.db");
             if (!File.Exists(libSnapshot) || !File.Exists(cacheSnapshot))
             {
-                AnsiConsole.MarkupLine($"[red]Not a Tagium backup archive:[/] expected library.db and cache.db inside {Markup.Escape(source)}");
-                return 1;
+                return Fail(settings.Json, $"Not a Tagium backup archive: expected library.db and cache.db inside {source}");
             }
 
             bool confirmed = settings.Yes
@@ -53,6 +64,12 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
 
             if (!confirmed)
             {
+                if (settings.Json)
+                {
+                    WriteJson(new { cancelled = true });
+                    return 2;
+                }
+
                 AnsiConsole.MarkupLine("[yellow]Aborted.[/]");
                 return 2;
             }
@@ -83,18 +100,22 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
                 }
             }, cancellationToken);
 
+            if (settings.Json)
+            {
+                WriteJson(new { restoredFrom = source });
+                return 0;
+            }
+
             AnsiConsole.MarkupLine("[green]Library restored.[/] Restart Tagium for the change to take effect.");
             return 0;
         }
         catch (InvalidDataException)
         {
-            AnsiConsole.MarkupLine($"[red]Not a valid zip archive:[/] {Markup.Escape(source)}");
-            return 1;
+            return Fail(settings.Json, $"Not a valid zip archive: {source}");
         }
         catch (Exception ex)
         {
-            AnsiConsole.MarkupLine($"[red]Restore failed:[/] {Markup.Escape(ex.Message)}");
-            return 1;
+            return Fail(settings.Json, $"Restore failed: {ex.Message}");
         }
         finally
         {
@@ -105,4 +126,19 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
             }
         }
     }
+
+    private static int Fail(bool json, string message)
+    {
+        if (json)
+        {
+            WriteJson(new { error = message });
+            return 1;
+        }
+
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+        return 1;
+    }
+
+    private static void WriteJson(object payload) =>
+        AnsiConsole.WriteLine(JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
 }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Tagium.Core.Maintenance;
@@ -15,10 +16,20 @@ public sealed class IntegrityCommand : AsyncCommand<IntegrityCommand.IntegritySe
 
     public sealed class IntegritySettings : CommandSettings
     {
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, IntegritySettings settings, CancellationToken cancellationToken)
     {
+        if (settings.Json)
+        {
+            IntegrityScanResult scan = await _integrity.ScanAsync();
+            var payload = new { filesScanned = scan.FilesScanned, newlyMissing = scan.NewlyMissing, newlyFound = scan.NewlyFound };
+            AnsiConsole.WriteLine(JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+
         IntegrityScanResult result = await AnsiConsole.Status()
             .Spinner(Spinner.Known.Dots)
             .StartAsync<IntegrityScanResult>("Checking the filesystem for missing files…", _ => _integrity.ScanAsync());
