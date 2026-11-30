@@ -73,10 +73,10 @@ public sealed class StatsCommand : AsyncCommand<StatsCommand.StatsSettings>
 
         if (stats.Extensions.Count > 0)
         {
-            Table breakdown = new Table().Border(TableBorder.Rounded)
+            Table breakdown = new Table
             {
                 Title = new TableTitle("Extensions")
-            };
+            }.Border(TableBorder.Rounded);
             breakdown.AddColumn("Extension");
             breakdown.AddColumn(new TableColumn("Files").RightAligned());
             breakdown.AddColumn(new TableColumn("Size").RightAligned());
