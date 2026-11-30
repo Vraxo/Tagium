@@ -10,9 +10,20 @@ public partial class StatusBar : IDisposable
     private const string TagSyncEditedLabel = "Writing changes back to files";
     private const string TagSyncTagLabel = "Syncing physical files for the changed tag";
 
+    /// <summary>Vertical distance between the bottom edges of stacked 3px tracks.</summary>
+    private const int TrackStride = 5;
+
+    /// <summary>Vertical distance between the bottom edges of stacked detail pills.</summary>
+    private const int PillStride = 30;
+
+    /// <summary>Gap between the bottom edge of the window and the lowest detail pill.</summary>
+    private const int PillBottomBase = 10;
+
     [Inject] private LibraryScanService ScanService { get; set; } = default!;
     [Inject] private ThumbnailService ThumbnailService { get; set; } = default!;
     [Inject] private LibraryService Library { get; set; } = default!;
+
+    private sealed record StatusOperation(string Class, string Label, string Icon, double Progress);
 
     private bool _scanInProgress;
     private int _scanProcessed;
@@ -38,6 +49,44 @@ public partial class StatusBar : IDisposable
         ThumbnailService.QueueCompleted += HideThumbnailProgress;
         Library.TagSyncProgress += UpdateTagSyncProgress;
         Library.TagSyncCompleted += HideTagSyncProgress;
+    }
+
+    /// <summary>
+    /// Active operations in paint order (bottom-most first). Each active operation renders a thin
+    /// track at the window's bottom edge plus a floating detail pill stacked above the previous one.
+    /// </summary>
+    private List<StatusOperation> GetActiveOperations()
+    {
+        List<StatusOperation> operations = [];
+
+        if (_scanInProgress)
+        {
+            operations.Add(new StatusOperation(
+                "scan-op",
+                $"Scanning library… {_scanProcessed} / {_scanTotal}",
+                "fa-magnifying-glass",
+                _scanProgress));
+        }
+
+        if (_thumbnailQueueActive)
+        {
+            operations.Add(new StatusOperation(
+                "thumbnail-op",
+                $"Generating thumbnails… {_thumbnailProcessed} / {_thumbnailTotal}",
+                "fa-image",
+                _thumbnailProgress));
+        }
+
+        if (_tagSyncInProgress)
+        {
+            operations.Add(new StatusOperation(
+                "tag-sync-op",
+                $"{_tagSyncReason}… {_tagSyncProcessed} / {_tagSyncTotal}",
+                "fa-arrows-rotate",
+                _tagSyncProgress));
+        }
+
+        return operations;
     }
 
     private void UpdateScanProgress(int current, int total)
@@ -121,27 +170,6 @@ public partial class StatusBar : IDisposable
             _tagSyncProgress = 0;
             StateHasChanged();
         });
-    }
-
-    private int GetThumbnailBottomOffset()
-    {
-        return _scanInProgress ? 24 : 0;
-    }
-
-    private int GetTagSyncBottomOffset()
-    {
-        int offset = 0;
-        if (_scanInProgress)
-        {
-            offset += 24;
-        }
-
-        if (_thumbnailQueueActive)
-        {
-            offset += 24;
-        }
-
-        return offset;
     }
 
     public void Dispose()

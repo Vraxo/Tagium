@@ -3,51 +3,76 @@
     width: 100%;
 }
 
+/* Thin ambient track pinned to the very bottom of the window; the detail text lives in the floating pill. */
 .scan-progress-bar {
     position: fixed !important;
-    bottom: 0 !important;
     left: 0 !important;
+    bottom: 0 !important;
     width: 100% !important;
-    height: 24px !important;
-    background-color: var(--panel-bg) !important;
+    height: 3px !important;
+    background: color-mix(in srgb, var(--border-color) 55%, transparent) !important;
     z-index: 9999 !important;
     box-sizing: border-box !important;
+    overflow: hidden !important;
 }
 
 .progress-fill {
     height: 100% !important;
-    background-color: var(--primary-color) !important;
-    transition: width 0.15s ease-in-out !important;
+    width: 0;
+    background: linear-gradient(90deg, var(--primary-color) 0%, color-mix(in srgb, var(--primary-color) 55%, #ffffff) 100%) !important;
+    border-radius: 0 3px 3px 0 !important;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--primary-color) 70%, transparent) !important;
+    transition: width var(--transition-normal) !important;
 }
 
-.progress-label {
-    position: absolute !important;
-    top: 3px !important;
-    left: 8px !important;
-    height: 18px !important;
-    line-height: 18px !important;
-    padding: 0 var(--space-2xs) !important;
-    /* The fill sweeps behind the text, so the label carries its own track-coloured
-       backdrop instead of relying on white-on-accent contrast (cyan would fail AA). */
-    background-color: var(--panel-bg) !important;
-    border-radius: var(--radius-sm) !important;
+/* Compact floating pill with the operation details, stacked above the track. */
+.progress-pill {
+    position: fixed !important;
+    right: var(--space-xs) !important;
+    bottom: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: var(--space-2xs) !important;
+    height: 24px !important;
+    padding: 0 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid color-mix(in srgb, var(--border-color) 85%, transparent) !important;
+    background: color-mix(in srgb, var(--panel-bg) 88%, transparent) !important;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
     font-size: var(--font-size-xs) !important;
-    color: var(--text-color) !important;
     font-weight: 500 !important;
+    color: var(--text-color) !important;
+    white-space: nowrap !important;
+    z-index: 9999 !important;
+    pointer-events: none !important;
 }
 
-.scan-progress-bar.thumbnail-progress {
-    background-color: var(--panel-bg) !important;
+.progress-pill i {
+    font-size: 10px !important;
+    color: var(--primary-color) !important;
 }
 
-    .scan-progress-bar.thumbnail-progress .progress-fill {
-        background-color: var(--success-color) !important;
+.scan-progress-bar.thumbnail-op .progress-fill {
+    background: linear-gradient(90deg, var(--success-color) 0%, color-mix(in srgb, var(--success-color) 55%, #ffffff) 100%) !important;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--success-color) 70%, transparent) !important;
+}
+
+.progress-pill.thumbnail-op i {
+    color: var(--success-color) !important;
+}
+
+.scan-progress-bar.tag-sync-op .progress-fill {
+    background: linear-gradient(90deg, var(--appearance-color) 0%, color-mix(in srgb, var(--appearance-color) 55%, #ffffff) 100%) !important;
+    box-shadow: 0 0 6px color-mix(in srgb, var(--appearance-color) 70%, transparent) !important;
+}
+
+.progress-pill.tag-sync-op i {
+    color: var(--appearance-color) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress-fill {
+        transition: none !important;
     }
-
-.scan-progress-bar.tag-sync-progress {
-    background-color: var(--panel-bg) !important;
 }
-
-    .scan-progress-bar.tag-sync-progress .progress-fill {
-        background-color: var(--appearance-color) !important;
-    }

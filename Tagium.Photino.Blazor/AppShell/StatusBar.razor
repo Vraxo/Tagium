@@ -1,27 +1,25 @@
 @namespace Tagium.Photino.Blazor.AppShell
 
 <div class="status-bar-container">
-    @if (_scanInProgress)
+    @{ var index = 0; }
+    @foreach (StatusOperation op in GetActiveOperations())
     {
-        <div class="scan-progress-bar">
-            <div class="progress-fill" style="width: @(_scanProgress)%"></div>
-            <div class="progress-label">Scanning library... @(_scanProcessed) / @(_scanTotal)</div>
-        </div>
-    }
+        int slot = index++;
+        int trackBottom = slot * TrackStride;
+        int pillBottom = PillBottomBase + slot * PillStride;
 
-    @if (_thumbnailQueueActive)
-    {
-        <div class="scan-progress-bar thumbnail-progress" style="bottom: @(GetThumbnailBottomOffset())px !important;">
-            <div class="progress-fill" style="width: @(_thumbnailProgress)%"></div>
-            <div class="progress-label">Generating thumbnails... @(_thumbnailProcessed) / @(_thumbnailTotal)</div>
+        <div class="scan-progress-bar @op.Class"
+             style="bottom: @(trackBottom)px !important;"
+             role="progressbar"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="@Math.Round(op.Progress)"
+             aria-label="@op.Label">
+            <div class="progress-fill" style="width: @(op.Progress)%"></div>
         </div>
-    }
-
-    @if (_tagSyncInProgress)
-    {
-        <div class="scan-progress-bar tag-sync-progress" style="bottom: @(GetTagSyncBottomOffset())px !important;">
-            <div class="progress-fill" style="width: @(_tagSyncProgress)%"></div>
-            <div class="progress-label">@(_tagSyncReason)... @(_tagSyncProcessed) / @(_tagSyncTotal)</div>
+        <div class="progress-pill @op.Class" style="bottom: @(pillBottom)px !important;">
+            <i class="fa-solid @op.Icon" aria-hidden="true"></i>
+            <span>@op.Label</span>
         </div>
     }
 </div>

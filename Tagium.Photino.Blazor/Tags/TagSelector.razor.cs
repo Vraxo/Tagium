@@ -78,9 +78,9 @@ public partial class TagSelector
     {
         if (!string.IsNullOrWhiteSpace(_searchText))
         {
-            _filteredTags = AvailableTags
-                .Where(t => t.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            // Search-as-you-type ranks the shortest matching names first ("trees" above "pine_trees").
+            _filteredTags = TagOrdering.ByShortestName(AvailableTags
+                .Where(t => t.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase)));
             _recentTagCount = 0;
         }
         else
