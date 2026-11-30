@@ -63,6 +63,8 @@ public static class Program
                 {
                     tag.AddCommand<TagCreateCommand>("create")
                         .WithDescription("Create a tag: tagium tag create <name> [[--color <hex>]] [[--emoji <emoji>]] [[--json]]");
+                    tag.AddCommand<TagEditCommand>("edit")
+                        .WithDescription("Edit a tag's color or emoji: tagium tag edit <tag> [[--color <hex>]] [[--emoji <emoji>]] [[--clear-emoji]] [[--json]]");
                     tag.AddCommand<TagRenameCommand>("rename")
                         .WithDescription("Rename a tag: tagium tag rename <tag> <new-name> [[--json]] (rewrites embedded keywords)");
                     tag.AddCommand<TagDeleteCommand>("delete")

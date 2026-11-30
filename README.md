@@ -76,6 +76,7 @@ out\tagium.exe stats
 | `tagium file <path> [--json]` | Show one file's catalog entry (tags, rating, dates, hash, missing state) |
 | `tagium tags [--json]` | List tags with file counts and aliases |
 | `tagium tag create <name> [--color <hex>] [--emoji <emoji>] [--json]` | Create a tag |
+| `tagium tag edit <tag> [--color <hex>] [--emoji <emoji>] [--clear-emoji] [--json]` | Change a tag's color or emoji |
 | `tagium tag rename <tag> <new-name> [--json]` | Rename a tag (rewrites embedded keywords of affected files) |
 | `tagium tag delete <tag> [--yes] [--json]` | Delete a tag and its assignments (asks first; files otherwise untouched) |
 | `tagium tag assign <tag> <file> [<file> ...] [--json]` | Tag files in the catalog and rewrite their embedded keywords |
