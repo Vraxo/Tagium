@@ -270,7 +270,7 @@ public class FileSyncQueueTests
         // finishes afterwards and raises one more progress report, which the test may or may not
         // have collected by the time it looks. The cancel itself always reports, so find it.
         Report cancelReport = reports.Should()
-            .ContainSingle(report => report.Batch == FileSyncBatch.TagUpdated)
+            .ContainSingle(report => report.Batch == FileSyncBatch.TagUpdated && report.Total == 1)
             .Which;
 
         cancelReport.Total.Should().Be(1, "the two dropped files are no longer owed a write");

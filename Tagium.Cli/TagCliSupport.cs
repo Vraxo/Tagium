@@ -32,7 +32,18 @@ internal static class TagCliSupport
         List<string> unknown = [];
         foreach (string path in paths)
         {
-            FileEntry? entry = files.GetByPath(Path.GetFullPath(path));
+            string full;
+            try
+            {
+                full = Path.GetFullPath(path);
+            }
+            catch (Exception)
+            {
+                unknown.Add(path);
+                continue;
+            }
+
+            FileEntry? entry = files.GetByPath(full);
             if (entry is null)
             {
                 unknown.Add(path);
@@ -172,6 +183,58 @@ internal static class TagCliSupport
         {
             library.TagSyncFailed -= OnFailed;
         }
+    }
+
+    public static LibraryRoot? ResolveRoot(LibraryService library, string input)
+    {
+        string trimmed = input.Trim();
+        List<LibraryRoot> roots = library.GetRoots();
+        if (Guid.TryParse(trimmed, out Guid id))
+        {
+            return roots.FirstOrDefault(root => root.Id == id);
+        }
+
+        string full = trimmed;
+        try
+        {
+            full = Path.GetFullPath(trimmed);
+        }
+        catch (Exception)
+        {
+        }
+
+        string normalized = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return roots.FirstOrDefault(root => string.Equals(
+            root.Path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+            normalized, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static void ReportRootNotFound(string input)
+    {
+        AnsiConsole.MarkupLine($"[red]No library root '{Markup.Escape(input)}' found.[/] Roots are matched by full path or full id.");
+    }
+
+    public static int SetRootEnabled(LibraryService library, string input, bool enabled)
+    {
+        LibraryRoot? root = ResolveRoot(library, input);
+        if (root is null)
+        {
+            ReportRootNotFound(input);
+            return 1;
+        }
+
+        if (root.IsEnabled == enabled)
+        {
+            AnsiConsole.MarkupLine($"[dim]Root '{Markup.Escape(root.Path)}' is already {(enabled ? "enabled" : "disabled")}.[/]");
+            return 0;
+        }
+
+        root.IsEnabled = enabled;
+        library.UpdateRoot(root);
+        AnsiConsole.MarkupLine(enabled
+            ? $"[green]Enabled library root[/] '{Markup.Escape(root.Path)}'"
+            : $"[yellow]Disabled library root[/] '{Markup.Escape(root.Path)}'");
+        return 0;
     }
 
     public static string SafeColor(string? colorHex)
