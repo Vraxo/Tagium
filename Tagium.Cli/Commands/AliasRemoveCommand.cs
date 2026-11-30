@@ -23,7 +23,7 @@ public sealed class AliasRemoveCommand : Command<AliasRemoveCommand.AliasRemoveS
         public string Alias { get; set; } = string.Empty;
     }
 
-    public override int Execute(CommandContext context, AliasRemoveSettings settings)
+    public override int Execute(CommandContext context, AliasRemoveSettings settings, CancellationToken cancellationToken)
     {
         Tag? tag = TagCliSupport.ResolveTag(_library, settings.Tag);
         if (tag is null)

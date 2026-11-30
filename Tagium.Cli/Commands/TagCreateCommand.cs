@@ -27,7 +27,7 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
         public string? Emoji { get; set; }
     }
 
-    public override int Execute(CommandContext context, TagCreateSettings settings)
+    public override int Execute(CommandContext context, TagCreateSettings settings, CancellationToken cancellationToken)
     {
         string canonical = TagFormatter.CanonicalizeName(settings.Name);
         if (canonical.Length == 0)

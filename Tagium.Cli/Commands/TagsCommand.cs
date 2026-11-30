@@ -22,7 +22,7 @@ public sealed class TagsCommand : Command<TagsCommand.TagsSettings>
         public bool Json { get; set; }
     }
 
-    public override int Execute(CommandContext context, TagsSettings settings)
+    public override int Execute(CommandContext context, TagsSettings settings, CancellationToken cancellationToken)
     {
         List<Tag> tags = _library.GetTags();
         Dictionary<Guid, List<string>> aliases = _library.GetAliasesByTagIds(tags.Select(t => t.Id));

@@ -20,7 +20,7 @@ public sealed class AliasListCommand : Command<AliasListCommand.AliasListSetting
         public string Tag { get; set; } = string.Empty;
     }
 
-    public override int Execute(CommandContext context, AliasListSettings settings)
+    public override int Execute(CommandContext context, AliasListSettings settings, CancellationToken cancellationToken)
     {
         Tag? tag = TagCliSupport.ResolveTag(_library, settings.Tag);
         if (tag is null)

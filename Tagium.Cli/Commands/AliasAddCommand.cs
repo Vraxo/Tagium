@@ -23,7 +23,7 @@ public sealed class AliasAddCommand : Command<AliasAddCommand.AliasAddSettings>
         public string Alias { get; set; } = string.Empty;
     }
 
-    public override int Execute(CommandContext context, AliasAddSettings settings)
+    public override int Execute(CommandContext context, AliasAddSettings settings, CancellationToken cancellationToken)
     {
         Tag? tag = TagCliSupport.ResolveTag(_library, settings.Tag);
         if (tag is null)
