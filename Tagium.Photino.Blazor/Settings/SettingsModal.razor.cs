@@ -96,9 +96,9 @@ public partial class SettingsModal : IDisposable
         Roots = Library.GetRoots();
     }
 
-    private void AddFolder()
+    private async Task AddFolder()
     {
-        string? folder = FileDialogService.PickFolder();
+        string? folder = await FileDialogService.PickFolderAsync();
         if (string.IsNullOrEmpty(folder))
         {
             return;
@@ -369,7 +369,7 @@ public partial class SettingsModal : IDisposable
 
     private async Task RestoreDb()
     {
-        string[]? files = FileDialogService.OpenFiles();
+        string[]? files = await FileDialogService.OpenFilesAsync();
         if (files is null || files.Length == 0 || IsRestoring)
         {
             return;

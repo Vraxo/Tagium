@@ -1,17 +1,28 @@
-﻿using NativeFileDialogs.Net;
-using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text;
+using NativeFileDialogs.Net;
+using Photino.NET;
+using Tagium.Photino.Blazor.AppShell;
 
 namespace Tagium.Photino.Blazor;
 
 public class FileDialogService
 {
-    public static string[]? OpenFiles()
+    public static async Task<string[]?> OpenFilesAsync()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        PhotinoWindow? owner = GetOwnerWindow();
+        if (owner is not null)
         {
-            return OpenFilesWindowsPowerShell();
+            try
+            {
+                string[] results = await owner.ShowOpenFileAsync(
+                    title: "Select Library Database Backup",
+                    multiSelect: true);
+
+                return results.Length > 0 ? results : null;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FileDialog] Native file picker failed, falling back to Nfd: {ex.Message}");
+            }
         }
 
         NfdStatus result = Nfd.OpenDialogMultiple(out string[] paths, null, null);
@@ -21,11 +32,22 @@ public class FileDialogService
             : null;
     }
 
-    public static string? PickFolder()
+    public static async Task<string?> PickFolderAsync()
     {
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        PhotinoWindow? owner = GetOwnerWindow();
+        if (owner is not null)
         {
-            return PickFolderWindowsPowerShell();
+            try
+            {
+                string[] results = await owner.ShowOpenFolderAsync(
+                    title: "Select Library Folder");
+
+                return results.Length > 0 ? results[0] : null;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FileDialog] Native folder picker failed, falling back to Nfd: {ex.Message}");
+            }
         }
 
         NfdStatus result = Nfd.PickFolder(out string path, null);
@@ -35,79 +57,10 @@ public class FileDialogService
             : null;
     }
 
-    private static string? PickFolderWindowsPowerShell()
+    private static PhotinoWindow? GetOwnerWindow()
     {
-        try
-        {
-            string script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description = 'Select Library Folder'; $f.ShowNewFolderButton = $true; if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }";
-
-            ProcessStartInfo startInfo = new("powershell.exe")
-            {
-                Arguments = $"-NoProfile -NonInteractive -Command \"{script}\"",
-                RedirectStandardOutput = true,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                StandardOutputEncoding = Encoding.UTF8
-            };
-
-            using Process? process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return null;
-            }
-
-            string output = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit();
-
-            return string.IsNullOrEmpty(output) ? null : output;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[FileDialog] PowerShell folder picker fallback failed: {ex.Message}");
-            NfdStatus result = Nfd.PickFolder(out string path, null);
-            return result == NfdStatus.Ok ? path : null;
-        }
-    }
-
-    private static string[]? OpenFilesWindowsPowerShell()
-    {
-        try
-        {
-            string script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.OpenFileDialog; $f.Multiselect = $true; if ($f.ShowDialog() -eq 'OK') { foreach ($file in $f.FileNames) { Write-Output $file } }";
-
-            ProcessStartInfo startInfo = new("powershell.exe")
-            {
-                Arguments = $"-NoProfile -NonInteractive -Command \"{script}\"",
-                RedirectStandardOutput = true,
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                StandardOutputEncoding = Encoding.UTF8
-            };
-
-            using Process? process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return null;
-            }
-
-            List<string> files = [];
-            while (!process.StandardOutput.EndOfStream)
-            {
-                string? line = process.StandardOutput.ReadLine();
-                if (!string.IsNullOrEmpty(line))
-                {
-                    files.Add(line.Trim());
-                }
-            }
-            process.WaitForExit();
-
-            return files.Count > 0 ? [.. files] : null;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[FileDialog] PowerShell file picker fallback failed: {ex.Message}");
-            NfdStatus result = Nfd.OpenDialogMultiple(out string[] paths, null, null);
-            return result == NfdStatus.Ok ? paths : null;
-        }
+        // Prefer the window that hosts the Settings UI (the picker is opened from
+        // Settings); fall back to the main window so the dialog is still parented.
+        return Program.SettingsWindowNative ?? Program.MainWindow;
     }
 }
