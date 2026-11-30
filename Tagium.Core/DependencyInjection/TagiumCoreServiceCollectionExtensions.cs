@@ -12,17 +12,10 @@ namespace Tagium.Core;
 
 public static class TagiumCoreServiceCollectionExtensions
 {
-    /// <summary>
-    /// Registers every Core service (settings, data access, library, thumbnails, export)
-    /// so hosts — the desktop app and the CLI — share a single registration list.
-    /// Callers must configure logging themselves (e.g. via <c>AddLogging</c>).
-    /// </summary>
     public static IServiceCollection AddTagiumCore(this IServiceCollection services)
     {
-        // Settings
         _ = services.AddSingleton<SettingsManager>();
 
-        // Data
         _ = services.AddSingleton<DatabaseManager>();
         _ = services.AddSingleton<TagRepository>();
         _ = services.AddSingleton<FileRepository>();
@@ -31,11 +24,9 @@ public static class TagiumCoreServiceCollectionExtensions
         _ = services.AddSingleton<FileSearchRepository>();
         _ = services.AddSingleton<LibraryRootRepository>();
 
-        // Undo + helpers
         _ = services.AddSingleton<UndoService>();
         _ = services.AddSingleton<FileHasher>();
 
-        // Services
         _ = services.AddSingleton<ExifToolService>();
         _ = services.AddSingleton<ThumbnailCache>();
         _ = services.AddSingleton<ThumbnailGenerator>();

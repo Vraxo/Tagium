@@ -11,7 +11,6 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        // Keep CLI diagnostics out of the UI log the desktop app writes.
         string baseDirectory = AppDataHelper.GetBaseDirectory();
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Warning()
@@ -33,7 +32,7 @@ public static class Program
                 cfg.SetApplicationName("tagium");
 
                 cfg.AddCommand<ExportCommand>("export")
-                    .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [--output <path>]");
+                    .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [[--output <path>]]");
                 cfg.AddCommand<ScanCommand>("scan")
                     .WithDescription("Rescan every library root for new, changed or missing files.");
                 cfg.AddCommand<IntegrityCommand>("integrity")

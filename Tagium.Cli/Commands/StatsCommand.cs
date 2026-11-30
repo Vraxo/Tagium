@@ -8,7 +8,6 @@ using Tagium.Core.Maintenance;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium stats — print whole-library counters (add --json for machine-readable output).</summary>
 public sealed class StatsCommand : AsyncCommand<StatsCommand.StatsSettings>
 {
     private readonly LibraryService _library;
@@ -20,7 +19,6 @@ public sealed class StatsCommand : AsyncCommand<StatsCommand.StatsSettings>
 
     public sealed class StatsSettings : CommandSettings
     {
-        /// <summary>Emit the statistics as JSON instead of a table.</summary>
         [CommandOption("--json")]
         public bool Json { get; set; }
     }

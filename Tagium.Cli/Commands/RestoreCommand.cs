@@ -5,7 +5,6 @@ using Tagium.Core;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium restore — overwrite the Tagium data files with a backup archive created by `tagium backup`.</summary>
 public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings>
 {
     private readonly DatabaseManager _db;
@@ -17,11 +16,9 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
 
     public sealed class RestoreSettings : CommandSettings
     {
-        /// <summary>Backup archive created by `tagium backup`.</summary>
         [CommandArgument(0, "<file>")]
         public string FilePath { get; set; } = string.Empty;
 
-        /// <summary>Skip the confirmation prompt. Required when stdin isn't interactive.</summary>
         [CommandOption("-y|--yes")]
         public bool Yes { get; set; }
     }
@@ -104,7 +101,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
             if (Directory.Exists(tempDir))
             {
                 try { Directory.Delete(tempDir, true); }
-                catch { /* best effort cleanup of a temp folder */ }
+                catch { }
             }
         }
     }

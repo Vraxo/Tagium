@@ -4,7 +4,6 @@ using Tagium.Core.Maintenance;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium export json|csv — write the catalog to a flat file.</summary>
 public sealed class ExportCommand : AsyncCommand<ExportCommand.ExportSettings>
 {
     private readonly DataExportService _exportService;
@@ -16,11 +15,9 @@ public sealed class ExportCommand : AsyncCommand<ExportCommand.ExportSettings>
 
     public sealed class ExportSettings : CommandSettings
     {
-        /// <summary>"json" or "csv".</summary>
         [CommandArgument(0, "<format>")]
         public string Format { get; set; } = string.Empty;
 
-        /// <summary>Destination file (or an existing directory to drop the default-named file into). Defaults to the desktop.</summary>
         [CommandOption("-o|--output <PATH>")]
         public string? Output { get; set; }
     }
@@ -41,7 +38,6 @@ public sealed class ExportCommand : AsyncCommand<ExportCommand.ExportSettings>
         {
             CliHelpers.EnsureParentDirectory(destination);
 
-            // Export builds the full catalog and a tag lookup per file, so keep it off the calling thread.
             await Task.Run(async () =>
             {
                 if (isJson)

@@ -6,7 +6,6 @@ using Tagium.Core.Library;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium search "<query>" — run the library search DSL (tag:, rating:, ext:, missing:…).</summary>
 public sealed class SearchCommand : AsyncCommand<SearchCommand.SearchSettings>
 {
     private readonly LibraryService _library;
@@ -18,15 +17,12 @@ public sealed class SearchCommand : AsyncCommand<SearchCommand.SearchSettings>
 
     public sealed class SearchSettings : CommandSettings
     {
-        /// <summary>Query to run, e.g. "tag:wallpaper rating:>=4".</summary>
         [CommandArgument(0, "<query>")]
         public string Query { get; set; } = string.Empty;
 
-        /// <summary>Maximum rows to print or emit (default 20).</summary>
         [CommandOption("-n|--limit <N>")]
         public int Limit { get; set; } = 20;
 
-        /// <summary>Emit the matching entries as JSON instead of a table.</summary>
         [CommandOption("--json")]
         public bool Json { get; set; }
     }
@@ -45,12 +41,10 @@ public sealed class SearchCommand : AsyncCommand<SearchCommand.SearchSettings>
             return 1;
         }
 
-        // GetFiles applies the configured sort; search text goes through the search DSL compiler.
         List<FileEntry> matches = await Task.Run(() => _library.GetFiles(settings.Query));
         int total = matches.Count;
         List<FileEntry> shown = matches.Take(settings.Limit).ToList();
 
-        // The search path doesn't join tag names, so look them up for the displayed rows only.
         Dictionary<Guid, string> tags = shown.ToDictionary(
             file => file.Id,
             file => string.Join(", ", _library.GetTagsForFile(file.Id).Select(tag => tag.Name)));

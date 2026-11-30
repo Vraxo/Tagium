@@ -4,7 +4,6 @@ using Tagium.Core.Library;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium scan — rescan every root and report progress.</summary>
 public sealed class ScanCommand : AsyncCommand<ScanCommand.ScanSettings>
 {
     private readonly LibraryScanService _scanService;
