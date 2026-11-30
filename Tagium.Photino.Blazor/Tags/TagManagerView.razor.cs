@@ -9,6 +9,9 @@ namespace Tagium.Photino.Blazor.Tags;
 public partial class TagManagerView
 {
     private List<Tag> Tags = [];
+    private Dictionary<Guid, List<string>> _aliases = [];
+    private readonly Dictionary<Guid, string> _aliasInputs = [];
+    private readonly Dictionary<Guid, string?> _aliasErrors = [];
     private string NewTagName = "";
     private string TagSearch = "";
     private bool UnusedOnly;
@@ -16,6 +19,8 @@ public partial class TagManagerView
     private bool _isLoading = true;
     private bool _isDisposed;
     private Guid? ActiveColorPickerId;
+
+    private static readonly List<string> EmptyAliases = [];
 
     private static readonly List<string> Palette =
     [
@@ -53,7 +58,8 @@ public partial class TagManagerView
                 (!UnusedOnly || tag.FileCount == 0)
                 && (filter.Length == 0
                     || tag.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                    || (tag.Emoji?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)));
+                    || (tag.Emoji?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || HasAliasMatch(tag.Id, filter)));
 
             // While filtering, rank the shortest matching names first; otherwise keep the configured sort.
             return filter.Length == 0
@@ -76,6 +82,7 @@ public partial class TagManagerView
         _ = Task.Run(async () =>
         {
             List<Tag> tags = Library.GetTags(Settings.Current.TagSortBy, Settings.Current.TagSortDirection);
+            Dictionary<Guid, List<string>> aliases = Library.GetAliasesByTagIds(tags.Select(tag => tag.Id));
             await InvokeAsync(() =>
             {
                 if (_isDisposed)
@@ -84,10 +91,93 @@ public partial class TagManagerView
                 }
 
                 Tags = tags;
+                _aliases = aliases;
+                PruneAliasState(tags);
                 _isLoading = false;
                 StateHasChanged();
             });
         });
+    }
+
+    private void PruneAliasState(List<Tag> tags)
+    {
+        HashSet<Guid> ids = tags.Select(tag => tag.Id).ToHashSet();
+        foreach (Guid key in _aliasInputs.Keys.Where(id => !ids.Contains(id)).ToList())
+        {
+            _ = _aliasInputs.Remove(key);
+        }
+
+        foreach (Guid key in _aliasErrors.Keys.Where(id => !ids.Contains(id)).ToList())
+        {
+            _ = _aliasErrors.Remove(key);
+        }
+    }
+
+    private List<string> GetAliases(Guid tagId)
+    {
+        return _aliases.GetValueOrDefault(tagId) ?? EmptyAliases;
+    }
+
+    private string GetAliasInput(Guid tagId)
+    {
+        return _aliasInputs.GetValueOrDefault(tagId) ?? string.Empty;
+    }
+
+    private string? GetAliasError(Guid tagId)
+    {
+        return _aliasErrors.GetValueOrDefault(tagId);
+    }
+
+    private bool HasAliasMatch(Guid tagId, string filter)
+    {
+        return _aliases.TryGetValue(tagId, out List<string>? aliases)
+            && aliases.Any(alias => alias.Contains(filter, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool CanAddAlias(Guid tagId)
+    {
+        return !string.IsNullOrWhiteSpace(GetAliasInput(tagId));
+    }
+
+    private void SetAliasInput(Guid tagId, string? value)
+    {
+        _aliasInputs[tagId] = value ?? string.Empty;
+    }
+
+    private void HandleAliasKeyUp(KeyboardEventArgs e, Guid tagId)
+    {
+        if (e.Key == "Enter")
+        {
+            AddAlias(tagId);
+        }
+    }
+
+    private void AddAlias(Guid tagId)
+    {
+        string alias = GetAliasInput(tagId).Trim();
+        if (alias.Length == 0)
+        {
+            return;
+        }
+
+        if (Library.AddTagAlias(tagId, alias))
+        {
+            _ = _aliasInputs.Remove(tagId);
+            _ = _aliasErrors.Remove(tagId);
+            return;
+        }
+
+        _aliasErrors[tagId] = "Alias already in use by a tag or another alias.";
+        if (!_isDisposed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private void RemoveAlias(Guid tagId, string alias)
+    {
+        Library.RemoveTagAlias(tagId, alias);
+        _ = _aliasErrors.Remove(tagId);
     }
 
     private void HandleKeyUp(KeyboardEventArgs e)

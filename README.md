@@ -78,6 +78,8 @@ Exit code `0` means success; non-zero means something failed or was declined (us
 
 > **Note:** the CLI and the desktop app both read and write `%LOCALAPPDATA%\Tagium`. Reads and exports are safe while the app is running (SQLite WAL); write operations (`scan`, `purge-missing`, `restore`, metadata sync) are best run with the desktop app closed. Diagnostics are appended to `tagium-cli.log` in the data directory.
 
+> **Export details:** the JSON export lists each tag with an `aliases` array. The CSV export adds a trailing `TagAliases` column containing a JSON object mapping the row's tag names to their aliases (e.g. `{"beach":["seaside","shore"]}`), or an empty object when none of the file's tags have aliases.
+
 ## 🧹 Formatting
 
 A weekly Actions workflow runs `dotnet format` on `main` and opens a pull request if anything changed. CI does not check formatting, so pull requests are never blocked by it.
