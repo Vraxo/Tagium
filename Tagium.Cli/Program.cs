@@ -73,6 +73,23 @@ public static class Program
                     alias.AddCommand<AliasListCommand>("list")
                         .WithDescription("List a tag's aliases: tagium alias list <tag>");
                 });
+                cfg.AddBranch("roots", roots =>
+                {
+                    roots.AddCommand<RootsListCommand>("list")
+                        .WithDescription("List library roots with enabled state and last scan time.");
+                    roots.AddCommand<RootsAddCommand>("add")
+                        .WithDescription("Register a library folder: tagium roots add <path>");
+                    roots.AddCommand<RootsRemoveCommand>("remove")
+                        .WithDescription("Unregister a root and drop its cataloged entries: tagium roots remove <root> [[--yes]]");
+                    roots.AddCommand<RootsEnableCommand>("enable")
+                        .WithDescription("Enable a library root: tagium roots enable <root>");
+                    roots.AddCommand<RootsDisableCommand>("disable")
+                        .WithDescription("Disable a library root: tagium roots disable <root>");
+                });
+                cfg.AddCommand<RateCommand>("rate")
+                    .WithDescription("Set or clear file ratings: tagium rate <1-5|none> <file> [[<file>...]] (rewrites embedded keywords)");
+                cfg.AddCommand<DuplicatesCommand>("duplicates")
+                    .WithDescription("List duplicate file groups by content hash.");
             });
 
             return app.Run(args);
