@@ -19,7 +19,7 @@ public sealed class TagiumHelpProvider : HelpProvider
     private static readonly IReadOnlyDictionary<string, string> BranchDescriptions =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["tag"] = "Manage tags: create, rename, delete, assign, unassign.",
+            ["tag"] = "Manage tags: create, edit, rename, delete, assign, unassign.",
             ["alias"] = "Manage tag aliases (aliases match in search and tag: queries).",
             ["roots"] = "Manage library roots: list, add, remove, enable, disable.",
         };
