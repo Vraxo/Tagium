@@ -276,6 +276,11 @@
                         <button class="btn" @onclick="BackupDb" disabled="@IsBackingUp">@(IsBackingUp ? "Backing up…" : "Backup DB")</button>
                         <button class="btn btn-danger" @onclick="RestoreDb" disabled="@IsRestoring">@(IsRestoring ? "Restoring…" : "Restore DB...")</button>
                     </div>
+                    <div class="btn-row">
+                        <button class="btn" @onclick="OpenDataFolder" title="Open the folder containing the library database, cache, thumbnails and logs">
+                            <i class="fa-solid fa-folder-open" aria-hidden="true"></i> Open data folder
+                        </button>
+                    </div>
                 </div>
             </div>
         }

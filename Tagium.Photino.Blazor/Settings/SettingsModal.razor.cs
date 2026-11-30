@@ -5,6 +5,7 @@ using Tagium.Core.Maintenance;
 using Tagium.Core.Settings;
 using Tagium.Photino.Blazor;
 using Tagium.Photino.Blazor.AppShell;
+using Tagium.Photino.Blazor.Files;
 using Tagium.Photino.Blazor.Notifications;
 using Tagium.Photino.Blazor.Theming;
 
@@ -22,6 +23,7 @@ public partial class SettingsModal : IDisposable
     [Inject] private ModalService ModalService { get; set; } = default!;
     [Inject] private ThemeService ThemeService { get; set; } = default!;
     [Inject] private AppearanceService Appearance { get; set; } = default!;
+    [Inject] private SystemLauncherService Launcher { get; set; } = default!;
 
     private enum SettingsTab { Folders, Appearance, Data }
     private SettingsTab ActiveTab { get; set; } = SettingsTab.Folders;
@@ -309,15 +311,23 @@ public partial class SettingsModal : IDisposable
 
     private async Task ExportJson()
     {
-        await ExportCatalogAsync("tagium_export.json", ExportService.ExportJsonAsync);
+        await ExportCatalogAsync(
+            "Export catalog as JSON",
+            "tagium_export.json",
+            ("JSON File", ["json"]),
+            ExportService.ExportJsonAsync);
     }
 
     private async Task ExportCsv()
     {
-        await ExportCatalogAsync("tagium_export.csv", ExportService.ExportCsvAsync);
+        await ExportCatalogAsync(
+            "Export catalog as CSV",
+            "tagium_export.csv",
+            ("CSV File", ["csv"]),
+            ExportService.ExportCsvAsync);
     }
 
-    private async Task ExportCatalogAsync(string fileName, Func<string, Task> export)
+    private async Task ExportCatalogAsync(string title, string fileName, (string Name, string[] Extensions) filter, Func<string, Task> export)
     {
         if (IsExporting)
         {
@@ -325,9 +335,15 @@ public partial class SettingsModal : IDisposable
         }
 
         IsExporting = true;
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), fileName);
         try
         {
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            string? path = await FileDialogService.SaveFileAsync(title, desktop, fileName, [filter]);
+            if (path is null)
+            {
+                return;
+            }
+
             // Export currently builds a complete catalog and performs per-file tag lookups.
             await Task.Run(() => export(path));
             Toast.Show($"Exported to {path}", ToastType.Success);
@@ -351,9 +367,20 @@ public partial class SettingsModal : IDisposable
 
         IsBackingUp = true;
         string source = DbManager.LibraryDbPath;
-        string dest = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"tagium_backup_{DateTime.Now:yyyyMMdd}.db");
         try
         {
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            string fileName = $"tagium_backup_{DateTime.Now:yyyyMMdd_HHmm}.db";
+            string? dest = await FileDialogService.SaveFileAsync(
+                "Back up library database",
+                desktop,
+                fileName,
+                [("SQLite Database", ["db"])]);
+            if (dest is null)
+            {
+                return;
+            }
+
             await Task.Run(() => File.Copy(source, dest, true));
             Toast.Show($"Library configuration backup saved to {dest}", ToastType.Success);
         }
@@ -365,6 +392,11 @@ public partial class SettingsModal : IDisposable
         {
             IsBackingUp = false;
         }
+    }
+
+    private void OpenDataFolder()
+    {
+        Launcher.OpenFolder(AppDataHelper.GetBaseDirectory());
     }
 
     private async Task RestoreDb()
