@@ -30,6 +30,7 @@ public static class Program
             app.Configure(cfg =>
             {
                 cfg.SetApplicationName("tagium");
+                cfg.SetHelpProvider(new TagiumHelpProvider(cfg.Settings));
                 cfg.AddExample("roots", "add", "D:\\photos\\landscapes");
                 cfg.AddExample("tag", "create", "mountains", "--color", "#3B6EA5");
                 cfg.AddExample("tag", "assign", "mountains", "D:\\photos\\landscapes\\sunrise.jpg");
@@ -37,7 +38,7 @@ public static class Program
                 cfg.AddExample("file", "D:\\photos\\landscapes\\sunrise.jpg", "--json");
 
                 cfg.AddCommand<ExportCommand>("export")
-                    .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [[--output <path>]]");
+                    .WithDescription("Export the catalog as JSON or CSV [[--output <path>]]");
                 cfg.AddCommand<ScanCommand>("scan")
                     .WithDescription("Rescan every library root for new, changed or missing files. [[--json]]");
                 cfg.AddCommand<IntegrityCommand>("integrity")
@@ -53,7 +54,7 @@ public static class Program
                 cfg.AddCommand<StatsCommand>("stats")
                     .WithDescription("Print whole-library counters (file counts, size, duplicates, tags, roots). [[--json]]");
                 cfg.AddCommand<SearchCommand>("search")
-                    .WithDescription("Search the catalog: tagium search \"<query>\" (e.g. tag:wallpaper rating:>=4) or --folder <path> [[--json]]");
+                    .WithDescription("Search the DSL (tag:wallpaper, rating:>=4); --folder lists a folder [[--json]]");
                 cfg.AddCommand<FileCommand>("file")
                     .WithDescription("Show one file's catalog entry: tagium file <path> [[--json]]");
                 cfg.AddCommand<TagsCommand>("tags")
@@ -94,7 +95,7 @@ public static class Program
                         .WithDescription("Disable a library root: tagium roots disable <root> [[--json]]");
                 });
                 cfg.AddCommand<RateCommand>("rate")
-                    .WithDescription("Set or clear file ratings: tagium rate <1-5|none> <file> [[<file>...]] [[--json]] (rewrites embedded keywords)");
+                    .WithDescription("Set or clear file ratings (rewrites embedded keywords) [[--json]]");
                 cfg.AddCommand<DuplicatesCommand>("duplicates")
                     .WithDescription("List duplicate file groups by content hash. [[--json]]");
             });
