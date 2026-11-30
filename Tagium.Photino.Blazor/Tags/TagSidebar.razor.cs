@@ -20,7 +20,8 @@ public partial class TagSidebar : IDisposable
 
     private IEnumerable<Tag> FilteredTags => string.IsNullOrWhiteSpace(TagFilter)
         ? Tags
-        : Tags.Where(tag => tag.Name.Contains(TagFilter.Trim(), StringComparison.OrdinalIgnoreCase));
+        // Search-as-you-type ranks the shortest matching names first ("trees" above "pine_trees").
+        : TagOrdering.ByShortestName(Tags.Where(tag => tag.Name.Contains(TagFilter.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     private bool HasNoTagSearchResults => !string.IsNullOrWhiteSpace(TagFilter)
         && !FilteredTags.Any();

@@ -49,11 +49,16 @@ public partial class TagManagerView
         get
         {
             string filter = TagSearch.Trim();
-            return Tags.Where(tag =>
+            IEnumerable<Tag> matches = Tags.Where(tag =>
                 (!UnusedOnly || tag.FileCount == 0)
                 && (filter.Length == 0
                     || tag.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
                     || (tag.Emoji?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)));
+
+            // While filtering, rank the shortest matching names first; otherwise keep the configured sort.
+            return filter.Length == 0
+                ? matches
+                : TagOrdering.ByShortestName(matches);
         }
     }
 
