@@ -38,6 +38,7 @@ public class Settings
     }
 
     public InterfaceCornerStyle CornerStyle { get; set; } = InterfaceCornerStyle.Default;
+    public ComponentDensity Density { get; set; } = ComponentDensity.Compact;
     public int ThumbnailSize { get; set; } = 120;
     public SortBy FileSortBy { get; set; } = SortBy.DateAdded;
     public SortDirection FileSortDirection { get; set; } = SortDirection.Desc;
@@ -78,6 +79,7 @@ public class Settings
         EmojiPreference = other.EmojiPreference;
         InterfaceStyle = other.InterfaceStyle;
         CornerStyle = other.CornerStyle;
+        Density = other.Density;
         ThumbnailSize = other.ThumbnailSize;
         FileSortBy = other.FileSortBy;
         FileSortDirection = other.FileSortDirection;

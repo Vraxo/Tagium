@@ -108,6 +108,8 @@ Settings navigation is a single unified surface: tabs carry no per-category acce
 
 ## 4. Component Sizing Specs (Compact Desktop)
 
+`Settings → Appearance → Density` selects `compact` (default) or `comfortable`. Compact keeps the strict desktop budget below; comfortable raises selected row heights, control padding and gaps via the `[data-density="comfortable"]` overrides in `app.css` for larger hit targets. It does not change font sizes or layout algorithms; interface styles may still impose their own minimums.
+
 Ensure all inputs, selectors, and controls conform to this compact desktop horizontal and vertical layout formula:
 
 ### Standard Utility Buttons, Dropdowns & Inputs

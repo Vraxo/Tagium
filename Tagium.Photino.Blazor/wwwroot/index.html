@@ -120,6 +120,13 @@
                 document.documentElement.dataset.cornerStyle = styles.includes(normalized)
                     ? normalized
                     : 'default';
+            },
+            applyDensity: function (density) {
+                const densities = ['compact', 'comfortable'];
+                const normalized = String(density || 'Compact').toLowerCase();
+                document.documentElement.dataset.density = densities.includes(normalized)
+                    ? normalized
+                    : 'compact';
             }
         };
     </script>
