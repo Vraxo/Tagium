@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -19,15 +20,18 @@ public sealed class BackupCommand : AsyncCommand<BackupCommand.BackupSettings>
     {
         [CommandOption("-o|--output <PATH>")]
         public string? Output { get; set; }
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, BackupSettings settings, CancellationToken cancellationToken)
     {
-        string destination = CliHelpers.ResolveOutputPath(settings.Output, $"tagium_backup_{DateTime.Now:yyyyMMdd_HHmm}.zip");
         string tempDir = Path.Combine(Path.GetTempPath(), "tagium-backup-" + Guid.NewGuid().ToString("N"));
 
         try
         {
+            string destination = CliHelpers.ResolveOutputPath(settings.Output, $"tagium_backup_{DateTime.Now:yyyyMMdd_HHmm}.zip");
             CliHelpers.EnsureParentDirectory(destination);
             Directory.CreateDirectory(tempDir);
 
@@ -52,11 +56,23 @@ public sealed class BackupCommand : AsyncCommand<BackupCommand.BackupSettings>
             }, cancellationToken);
 
             FileInfo info = new(destination);
+            if (settings.Json)
+            {
+                AnsiConsole.WriteLine(JsonSerializer.Serialize(new { output = destination, sizeBytes = info.Length }, new JsonSerializerOptions { WriteIndented = true }));
+                return 0;
+            }
+
             AnsiConsole.MarkupLine($"[green]Backup saved to[/] {Markup.Escape(destination)} ({CliHelpers.HumanizeBytes(info.Length)})");
             return 0;
         }
         catch (Exception ex)
         {
+            if (settings.Json)
+            {
+                AnsiConsole.WriteLine(JsonSerializer.Serialize(new { error = ex.Message }, new JsonSerializerOptions { WriteIndented = true }));
+                return 1;
+            }
+
             AnsiConsole.MarkupLine($"[red]Backup failed:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }

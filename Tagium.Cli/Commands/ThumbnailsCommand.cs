@@ -3,6 +3,7 @@ using Spectre.Console.Cli;
 using Tagium.Core.Files;
 using Tagium.Core.Library;
 using Tagium.Core.Thumbnails;
+using System.Text.Json;
 
 namespace Tagium.Cli.Commands;
 
@@ -19,6 +20,8 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
 
     public sealed class ThumbnailsSettings : CommandSettings
     {
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, ThumbnailsSettings settings, CancellationToken cancellationToken)
@@ -35,11 +38,50 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
 
         if (missing.Count == 0)
         {
+            if (settings.Json)
+            {
+                WriteJson(new { upToDate = true, generated = 0, failed = 0, cancelled = false });
+                return 0;
+            }
+
             AnsiConsole.MarkupLine("[green]Thumbnails are already up to date.[/]");
             return 0;
         }
 
         int processed = 0, failures = 0;
+
+        if (settings.Json)
+        {
+            try
+            {
+                foreach (FileEntry file in missing)
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        await _thumbnails.GenerateThumbnailAsync(file, cancellationToken: cts.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch
+                    {
+                        failures++;
+                    }
+
+                    processed++;
+                }
+
+                WriteJson(new { upToDate = false, generated = processed - failures, failed = failures, cancelled = false });
+                return failures > 0 ? 1 : 0;
+            }
+            catch (OperationCanceledException)
+            {
+                WriteJson(new { upToDate = false, generated = processed - failures, failed = failures, cancelled = true });
+                return 2;
+            }
+        }
 
         try
         {
@@ -83,4 +125,7 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
         AnsiConsole.MarkupLine($"[green]Generated {processed} thumbnail(s).[/]");
         return 0;
     }
+
+    private static void WriteJson(object payload) =>
+        AnsiConsole.WriteLine(JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
 }

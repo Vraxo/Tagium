@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Tagium.Core.Library;
@@ -15,6 +16,8 @@ public sealed class ScanCommand : AsyncCommand<ScanCommand.ScanSettings>
 
     public sealed class ScanSettings : CommandSettings
     {
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, ScanSettings settings, CancellationToken cancellationToken)
@@ -34,6 +37,26 @@ public sealed class ScanCommand : AsyncCommand<ScanCommand.ScanSettings>
         };
 
         Task scanTask = _scanService.ScanAllAsync(cts.Token);
+
+        if (settings.Json)
+        {
+            try
+            {
+                await scanTask;
+                AnsiConsole.WriteLine(JsonSerializer.Serialize(new { completed = true }, WriteIndented));
+                return 0;
+            }
+            catch (OperationCanceledException)
+            {
+                AnsiConsole.WriteLine(JsonSerializer.Serialize(new { cancelled = true }, WriteIndented));
+                return 2;
+            }
+            catch (Exception ex)
+            {
+                AnsiConsole.WriteLine(JsonSerializer.Serialize(new { error = ex.Message }, WriteIndented));
+                return 1;
+            }
+        }
 
         try
         {
@@ -65,4 +88,6 @@ public sealed class ScanCommand : AsyncCommand<ScanCommand.ScanSettings>
             return 1;
         }
     }
+
+    private static readonly JsonSerializerOptions WriteIndented = new() { WriteIndented = true };
 }

@@ -34,21 +34,23 @@ public static class Program
                 cfg.AddCommand<ExportCommand>("export")
                     .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [[--output <path>]]");
                 cfg.AddCommand<ScanCommand>("scan")
-                    .WithDescription("Rescan every library root for new, changed or missing files.");
+                    .WithDescription("Rescan every library root for new, changed or missing files. [[--json]]");
                 cfg.AddCommand<IntegrityCommand>("integrity")
-                    .WithDescription("Probe the filesystem and reconcile missing-file flags in the catalog.");
+                    .WithDescription("Probe the filesystem and reconcile missing-file flags in the catalog. [[--json]]");
                 cfg.AddCommand<PurgeMissingCommand>("purge-missing")
-                    .WithDescription("Remove catalog entries whose files no longer exist (asks first; use --yes in scripts).");
+                    .WithDescription("Remove catalog entries whose files no longer exist (asks first; use --yes in scripts). [[--json]]");
                 cfg.AddCommand<ThumbnailsCommand>("thumbnails")
-                    .WithDescription("Pre-generate thumbnails for every file that has none.");
+                    .WithDescription("Pre-generate thumbnails for every file that has none. [[--json]]");
                 cfg.AddCommand<BackupCommand>("backup")
-                    .WithDescription("Back up the library database to a file (defaults to the desktop).");
+                    .WithDescription("Back up the library database to a file (defaults to the desktop). [[--json]]");
                 cfg.AddCommand<RestoreCommand>("restore")
-                    .WithDescription("Restore the library database from a backup file (asks first; use --yes in scripts).");
+                    .WithDescription("Restore the library database from a backup file (asks first; use --yes in scripts). [[--json]]");
                 cfg.AddCommand<StatsCommand>("stats")
                     .WithDescription("Print whole-library counters (file counts, size, duplicates, tags, roots).");
                 cfg.AddCommand<SearchCommand>("search")
-                    .WithDescription("Run the library search DSL, e.g. tagium search \"tag:wallpaper rating:>=4\".");
+                    .WithDescription("Search the catalog: tagium search \"<query>\" (e.g. tag:wallpaper rating:>=4) or --folder <path>");
+                cfg.AddCommand<FileCommand>("file")
+                    .WithDescription("Show one file's catalog entry: tagium file <path>");
                 cfg.AddCommand<TagsCommand>("tags")
                     .WithDescription("List tags with file counts and aliases.");
                 cfg.AddBranch("tag", tag =>
@@ -71,7 +73,7 @@ public static class Program
                     alias.AddCommand<AliasRemoveCommand>("remove")
                         .WithDescription("Remove an alias: tagium alias remove <tag> <alias>");
                     alias.AddCommand<AliasListCommand>("list")
-                        .WithDescription("List a tag's aliases: tagium alias list <tag>");
+                        .WithDescription("List a tag's aliases: tagium alias list <tag> [[--json]]");
                 });
                 cfg.AddBranch("roots", roots =>
                 {

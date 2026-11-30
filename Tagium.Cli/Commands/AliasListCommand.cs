@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Spectre.Console;
 using Spectre.Console.Cli;
 using Tagium.Core.Library;
@@ -18,6 +19,9 @@ public sealed class AliasListCommand : Command<AliasListCommand.AliasListSetting
     {
         [CommandArgument(0, "<tag>")]
         public string Tag { get; set; } = string.Empty;
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override int Execute(CommandContext context, AliasListSettings settings, CancellationToken cancellationToken)
@@ -30,6 +34,12 @@ public sealed class AliasListCommand : Command<AliasListCommand.AliasListSetting
         }
 
         List<string> aliases = _library.GetAliases(tag.Id);
+        if (settings.Json)
+        {
+            AnsiConsole.WriteLine(JsonSerializer.Serialize(aliases, new JsonSerializerOptions { WriteIndented = true }));
+            return 0;
+        }
+
         if (aliases.Count == 0)
         {
             AnsiConsole.MarkupLine($"[dim]No aliases on tag '{Markup.Escape(tag.Name)}'.[/]");
