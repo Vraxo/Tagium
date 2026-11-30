@@ -214,6 +214,18 @@ public partial class SettingsModal : IDisposable
         UpdateAndNotify(() => Settings.Update(s => s.CornerStyle = style), notifyAppearance: true);
     }
 
+    private void UpdateDensity(ComponentDensity density)
+    {
+        UpdateAndNotify(() => Settings.Update(s => s.Density = density), notifyAppearance: true);
+    }
+
+    private static string GetDensityLabel(ComponentDensity density) => density switch
+    {
+        ComponentDensity.Compact => "Compact (default)",
+        ComponentDensity.Comfortable => "Comfortable (larger hit targets)",
+        _ => "Compact (default)"
+    };
+
     private static string GetCornerStylePreviewClass(InterfaceCornerStyle style)
     {
         return $"corner-preview-{style.ToString().ToLowerInvariant()}";

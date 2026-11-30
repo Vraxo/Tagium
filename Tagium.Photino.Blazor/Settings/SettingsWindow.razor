@@ -54,6 +54,7 @@
     {
         await ThemeService.ApplyThemeAsync(JS, Settings.Current.SelectedTheme);
         await JS.InvokeVoidAsync("themeManager.applyCornerStyle", Settings.Current.CornerStyle.ToString());
+        await JS.InvokeVoidAsync("themeManager.applyDensity", Settings.Current.Density.ToString());
         await JS.InvokeVoidAsync("themeManager.applyInterfaceStyle", Program.ActiveInterfaceStyle.ToString());
 
         bool nativeMicaActive = Program.UsesNativeMica && WindowsMicaWindow.IsActive;

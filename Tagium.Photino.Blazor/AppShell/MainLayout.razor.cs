@@ -383,6 +383,7 @@ public partial class MainLayout : IDisposable
     {
         await ThemeService.ApplyThemeAsync(JS, SettingsManager.Current.SelectedTheme);
         await JS.InvokeVoidAsync("themeManager.applyCornerStyle", SettingsManager.Current.CornerStyle.ToString());
+        await JS.InvokeVoidAsync("themeManager.applyDensity", SettingsManager.Current.Density.ToString());
         await JS.InvokeVoidAsync("themeManager.applyInterfaceStyle", Program.ActiveInterfaceStyle.ToString());
         await JS.InvokeVoidAsync("themeManager.applyNativeMica", Program.UsesNativeMica && WindowsMicaWindow.IsActive);
 

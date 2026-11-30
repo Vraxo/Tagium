@@ -163,6 +163,24 @@
                 <hr />
 
                 <div class="appearance-section">
+                    <h5>Density</h5>
+                    <p class="section-hint">Compact is the default desktop sizing. Comfortable raises control and row heights for larger hit targets; it does not change text size.</p>
+                    <div class="radio-group" role="radiogroup" aria-label="Component density">
+                        @foreach (ComponentDensity density in Enum.GetValues<ComponentDensity>())
+                        {
+                            <label>
+                                <input type="radio" name="componentDensity"
+                                       checked="@(Settings.Current.Density == density)"
+                                       @onchange="@(() => UpdateDensity(density))" />
+                                @GetDensityLabel(density)
+                            </label>
+                        }
+                    </div>
+                </div>
+
+                <hr />
+
+                <div class="appearance-section">
                     <h5>File Browsing</h5>
                     <p class="section-hint">
                         Choose how file results are presented. Pagination shows one page at a time;

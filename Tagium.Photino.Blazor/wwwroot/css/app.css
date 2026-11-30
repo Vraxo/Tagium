@@ -738,3 +738,63 @@ button:focus-visible,
         margin-inline: 4px;
     }
 }
+
+/* ---------- Density ----------
+   Compact is the default and matches the compact desktop sizing spec. Comfortable
+   raises hit targets, row heights and gaps without changing fonts or layout math.
+   Interface styles may still impose their own minimums and win on ties. */
+:root[data-density="comfortable"] .folder-row {
+    height: 30px;
+    margin-bottom: 4px;
+}
+
+:root[data-density="comfortable"] .file-list th {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+:root[data-density="comfortable"] .file-list td {
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+:root[data-density="comfortable"] .grid-container {
+    gap: 20px;
+    padding: 20px;
+}
+
+:root[data-density="comfortable"] .file-card {
+    height: calc(var(--thumb-size) + 34px);
+}
+
+:root[data-density="comfortable"] .filename {
+    height: 34px;
+    line-height: 34px;
+}
+
+:root[data-density="comfortable"] .tag-pill {
+    padding: 4px 8px;
+}
+
+:root[data-density="comfortable"] .pagination-bar {
+    min-height: 44px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+:root[data-density="comfortable"] .page-btn,
+:root[data-density="comfortable"] .page-size-select {
+    height: 28px;
+    min-height: 28px;
+}
+
+:root[data-density="comfortable"] .tab-btn {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+:root[data-density="comfortable"] .btn,
+:root[data-density="comfortable"] .theme-select {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
