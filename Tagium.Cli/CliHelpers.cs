@@ -2,14 +2,12 @@ namespace Tagium.Cli;
 
 internal static class CliHelpers
 {
-    /// <summary>Default directory exports and backups are written to when the user doesn't pick one.</summary>
     public static string GetDefaultOutputDirectory()
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
         return string.IsNullOrWhiteSpace(desktop) ? AppContext.BaseDirectory : desktop;
     }
 
-    /// <summary>Resolves <paramref name="output"/> to a full file path, defaulting the directory and file name.</summary>
     public static string ResolveOutputPath(string? output, string defaultFileName)
     {
         if (string.IsNullOrWhiteSpace(output))
@@ -19,7 +17,6 @@ internal static class CliHelpers
 
         string full = Path.GetFullPath(output);
 
-        // A trailing slash or an existing directory means "put the default file in here".
         if (output.EndsWith(Path.DirectorySeparatorChar)
             || output.EndsWith(Path.AltDirectorySeparatorChar)
             || Directory.Exists(full))
@@ -30,7 +27,6 @@ internal static class CliHelpers
         return full;
     }
 
-    /// <summary>Creates the parent directory of <paramref name="path"/> when it doesn't exist yet.</summary>
     public static void EnsureParentDirectory(string path)
     {
         string? directory = Path.GetDirectoryName(path);

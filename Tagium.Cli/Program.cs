@@ -11,7 +11,6 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        // Keep CLI diagnostics out of the UI log the desktop app writes.
         string baseDirectory = AppDataHelper.GetBaseDirectory();
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Warning()

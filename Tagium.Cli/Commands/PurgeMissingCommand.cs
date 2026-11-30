@@ -5,7 +5,6 @@ using Tagium.Core.Maintenance;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium purge-missing — drop entries whose files no longer exist from the catalog.</summary>
 public sealed class PurgeMissingCommand : AsyncCommand<PurgeMissingCommand.PurgeMissingSettings>
 {
     private readonly LibraryIntegrityService _integrity;
@@ -19,7 +18,6 @@ public sealed class PurgeMissingCommand : AsyncCommand<PurgeMissingCommand.Purge
 
     public sealed class PurgeMissingSettings : CommandSettings
     {
-        /// <summary>Skip the confirmation prompt. Required when stdin isn't interactive.</summary>
         [CommandOption("-y|--yes")]
         public bool Yes { get; set; }
     }

@@ -3,11 +3,6 @@ using Spectre.Console.Cli;
 
 namespace Tagium.Cli;
 
-/// <summary>
-/// Adapts the host's <see cref="IServiceCollection"/> to Spectre.Console.Cli's resolver.
-/// Commands and their constructor dependencies are resolved from the built provider,
-/// so registering a command's dependencies once is all it takes for it to work.
-/// </summary>
 public sealed class TypeRegistrar : ITypeRegistrar, ITypeResolver
 {
     private readonly IServiceCollection _services;
@@ -17,7 +12,6 @@ public sealed class TypeRegistrar : ITypeRegistrar, ITypeResolver
         _services = services;
     }
 
-    /// <summary>The provider built by <see cref="Build"/>; null until then. Kept so the host can dispose it.</summary>
     public ServiceProvider? Provider { get; private set; }
 
     public ITypeResolver Build()

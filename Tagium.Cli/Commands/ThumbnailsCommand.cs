@@ -6,7 +6,6 @@ using Tagium.Core.Thumbnails;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium thumbnails — pre-generate thumbnails for every file that has none.</summary>
 public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.ThumbnailsSettings>
 {
     private readonly LibraryService _library;

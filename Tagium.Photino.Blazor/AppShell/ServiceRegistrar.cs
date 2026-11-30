@@ -18,7 +18,6 @@ public static class ServiceRegistrar
         // Logging
         _ = services.AddLogging(loggingBuilder => loggingBuilder.AddSerilog(dispose: true));
 
-        // Core - Settings, data access, services (shared with the CLI via AddTagiumCore)
         _ = services.AddTagiumCore();
 
         // UI - Components

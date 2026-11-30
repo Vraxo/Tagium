@@ -6,7 +6,6 @@ using Tagium.Core;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium backup — snapshot the whole Tagium data directory state (library.db, cache.db, settings.json) into one zip.</summary>
 public sealed class BackupCommand : AsyncCommand<BackupCommand.BackupSettings>
 {
     private readonly DatabaseManager _db;
@@ -18,7 +17,6 @@ public sealed class BackupCommand : AsyncCommand<BackupCommand.BackupSettings>
 
     public sealed class BackupSettings : CommandSettings
     {
-        /// <summary>Destination file (or an existing directory to drop the default-named backup into). Defaults to the desktop.</summary>
         [CommandOption("-o|--output <PATH>")]
         public string? Output { get; set; }
     }
@@ -67,7 +65,7 @@ public sealed class BackupCommand : AsyncCommand<BackupCommand.BackupSettings>
             if (Directory.Exists(tempDir))
             {
                 try { Directory.Delete(tempDir, true); }
-                catch { /* best effort cleanup of a temp folder */ }
+                catch { }
             }
         }
     }

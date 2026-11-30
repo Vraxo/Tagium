@@ -4,7 +4,6 @@ using Tagium.Core.Maintenance;
 
 namespace Tagium.Cli.Commands;
 
-/// <summary>tagium integrity — probe the filesystem for missing files and reconcile the catalog.</summary>
 public sealed class IntegrityCommand : AsyncCommand<IntegrityCommand.IntegritySettings>
 {
     private readonly LibraryIntegrityService _integrity;
