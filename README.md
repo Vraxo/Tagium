@@ -52,6 +52,32 @@ dotnet run --project Tagium.Photino.Blazor
 
 Build outputs are written to `artifacts/bin/`. On first launch, open **Settings > Library Folders** to add folders and run an initial scan.
 
+## ⌨️ Command Line
+
+Tagium ships a headless CLI (`tagium`) for automation — nightly scans, scripted backups, and quick ad-hoc queries — that shares the same `Tagium.Core` services and data directory as the desktop app.
+
+```powershell
+dotnet run --project Tagium.Cli -- scan
+# or, after `dotnet publish Tagium.Cli -o out`:
+out\tagium.exe stats
+```
+
+| Command | Description |
+| :--- | :--- |
+| `tagium scan` | Rescan every library root for new, changed or missing files |
+| `tagium integrity` | Probe the filesystem and reconcile missing-file flags in the catalog |
+| `tagium purge-missing` | Remove catalog entries whose files no longer exist (`--yes` to skip the prompt) |
+| `tagium thumbnails` | Pre-generate thumbnails for every file that has none |
+| `tagium backup [--output <path>]` | Zip a consistent snapshot of `library.db`, `cache.db` and `settings.json` (defaults to the desktop) |
+| `tagium restore [--yes] <file>` | Restore a backup archive over the current data files (clears stale WAL sidecars) |
+| `tagium export <json\|csv> [--output <path>]` | Export the catalog to JSON or CSV |
+| `tagium stats [--json]` | Print whole-library counters (file counts, size, duplicates, tags, roots) |
+| `tagium search "<query>" [--limit N] [--json]` | Run the search DSL, e.g. `tag:wallpaper rating:>=4` |
+
+Exit code `0` means success; non-zero means something failed or was declined (usage errors surface as negative codes from the CLI framework). `--json` outputs are machine-readable; when stdin isn't interactive, `--yes` is required for destructive commands (`purge-missing`, `restore`).
+
+> **Note:** the CLI and the desktop app both read and write `%LOCALAPPDATA%\Tagium`. Reads and exports are safe while the app is running (SQLite WAL); write operations (`scan`, `purge-missing`, `restore`, metadata sync) are best run with the desktop app closed. Diagnostics are appended to `tagium-cli.log` in the data directory.
+
 ## 🧹 Formatting
 
 A weekly Actions workflow runs `dotnet format` on `main` and opens a pull request if anything changed. CI does not check formatting, so pull requests are never blocked by it.
@@ -120,6 +146,7 @@ Space-separated terms combine with `AND`. Prefix any token with `-` to exclude m
 | :--- | :--- |
 | [`Tagium.Core/`](Tagium.Core) | SQLite/Dapper repositories, search query compiler, folder scanner, SkiaSharp/FFmpeg thumbnails, ExifTool daemon, JSON/CSV export, and undo |
 | [`Tagium.Photino.Blazor/`](Tagium.Photino.Blazor) | Photino desktop shell, Blazor UI components, custom `tagium://` preview/thumbnail scheme, and themes |
+| [`Tagium.Cli/`](Tagium.Cli) | Headless automation CLI (`tagium`) built on Spectre.Console.Cli |
 | [`Tagium.Photino.Blazor/design.md`](Tagium.Photino.Blazor/design.md) | UI design tokens, spacing grid, and component rules |
 | [`Tagium.Photino.Blazor/build-tag-graph-vendors.mjs`](Tagium.Photino.Blazor/build-tag-graph-vendors.mjs) | Regenerates the checked-in PixiJS/d3-force bundle used by the tag graph; only needed to change a library version (requires Node.js) |
 

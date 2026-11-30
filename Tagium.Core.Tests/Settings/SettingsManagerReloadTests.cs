@@ -105,6 +105,8 @@ public class SettingsManagerReloadTests : IDisposable
             SelectedTheme = "Nord",
             LeftSidebarWidth = 300,
             RightSidebarWidth = 400,
+            LeftSidebarCollapsed = true,
+            RightSidebarCollapsed = true,
             Zoom = 110,
             VideoVolume = 0.25,
             RecentSearches = ["tag:wallpaper"],
@@ -120,6 +122,8 @@ public class SettingsManagerReloadTests : IDisposable
         target.SelectedTheme.Should().Be("Nord");
         target.LeftSidebarWidth.Should().Be(300);
         target.RightSidebarWidth.Should().Be(400);
+        target.LeftSidebarCollapsed.Should().BeTrue();
+        target.RightSidebarCollapsed.Should().BeTrue();
         target.Zoom.Should().Be(110);
         target.VideoVolume.Should().Be(0.25);
         target.RecentSearches.Should().Equal("tag:wallpaper");

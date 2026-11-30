@@ -138,6 +138,12 @@ public partial class MainLayout : IDisposable
                     ? AppView.Files
                     : AppView.Tags);
                 break;
+            case "b":
+                SettingsManager.Update(s => s.LeftSidebarCollapsed = !s.LeftSidebarCollapsed);
+                break;
+            case ".":
+                SettingsManager.Update(s => s.RightSidebarCollapsed = !s.RightSidebarCollapsed);
+                break;
             case "1":
                 NavigationState.SwitchView(AppView.Files);
                 await JS.InvokeVoidAsync("libraryNav.focusView", "files");

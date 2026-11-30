@@ -22,6 +22,12 @@ public partial class AppToolbar : IDisposable
     protected override void OnInitialized()
     {
         Program.ViewOptionsPopupClosed += OnViewOptionsPopupClosed;
+        Settings.SettingsChanged += OnSettingsChanged;
+    }
+
+    private void OnSettingsChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
     }
 
     public async Task FocusSearchAsync()
@@ -76,6 +82,16 @@ public partial class AppToolbar : IDisposable
         Settings.Update(s => s.FileViewMode = mode);
     }
 
+    private void ToggleLeftSidebar()
+    {
+        Settings.Update(s => s.LeftSidebarCollapsed = !s.LeftSidebarCollapsed);
+    }
+
+    private void ToggleRightSidebar()
+    {
+        Settings.Update(s => s.RightSidebarCollapsed = !s.RightSidebarCollapsed);
+    }
+
     private void OpenSettings()
     {
         Program.OpenSettingsWindow();
@@ -104,5 +120,6 @@ public partial class AppToolbar : IDisposable
     public void Dispose()
     {
         Program.ViewOptionsPopupClosed -= OnViewOptionsPopupClosed;
+        Settings.SettingsChanged -= OnSettingsChanged;
     }
 }

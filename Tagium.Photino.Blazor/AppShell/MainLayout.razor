@@ -110,6 +110,13 @@
         flex-shrink: 0 !important;
     }
 
+    /* 10. Collapsed panels hide entirely along with their splitters */
+    .sidebar-panel.collapsed,
+    .inspector-panel.collapsed,
+    .splitter.collapsed {
+        display: none !important;
+    }
+
     .zoom-indicator-toast {
         position: fixed !important;
         top: 60px !important;
@@ -141,7 +148,7 @@
 </style>
 
 <div class="main-layout">
-    <div class="sidebar-panel" id="sidebar-panel" style="width: @(SettingsManager.Current.LeftSidebarWidth)px;">
+    <div class="sidebar-panel @(SettingsManager.Current.LeftSidebarCollapsed ? "collapsed" : "")" id="sidebar-panel" style="width: @(SettingsManager.Current.LeftSidebarWidth)px;">
         @if (activeInterfaceStyle == InterfaceStyle.MacOS)
         {
             <nav class="finder-navigation" aria-label="Library views">
@@ -188,7 +195,7 @@
         }
     </div>
 
-    <div class="splitter" id="splitter-left"></div>
+    <div class="splitter @(SettingsManager.Current.LeftSidebarCollapsed ? "collapsed" : "")" id="splitter-left"></div>
 
     <div class="content-panel">
         <AppToolbar @ref="AppToolbarRef" />
@@ -221,9 +228,9 @@
         <StatusBar />
     </div>
 
-    <div class="splitter" id="splitter-right"></div>
+    <div class="splitter @(SettingsManager.Current.RightSidebarCollapsed ? "collapsed" : "")" id="splitter-right"></div>
 
-    <div class="inspector-panel" id="inspector-panel" style="width: @(SettingsManager.Current.RightSidebarWidth)px;">
+    <div class="inspector-panel @(SettingsManager.Current.RightSidebarCollapsed ? "collapsed" : "")" id="inspector-panel" style="width: @(SettingsManager.Current.RightSidebarWidth)px;">
         <Tagium.Photino.Blazor.Files.FileInspector />
     </div>
 
