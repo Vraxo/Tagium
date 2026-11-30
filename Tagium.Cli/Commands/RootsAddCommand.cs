@@ -17,6 +17,9 @@ public sealed class RootsAddCommand : Command<RootsAddCommand.RootsAddSettings>
     {
         [CommandArgument(0, "<path>")]
         public string Path { get; set; } = string.Empty;
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override int Execute(CommandContext context, RootsAddSettings settings, CancellationToken cancellationToken)
@@ -28,24 +31,41 @@ public sealed class RootsAddCommand : Command<RootsAddCommand.RootsAddSettings>
         }
         catch (Exception)
         {
-            AnsiConsole.MarkupLine($"[red]Invalid path '{Markup.Escape(settings.Path)}'.[/]");
-            return 1;
+            return Fail(settings.Json, $"Invalid path '{settings.Path}'.");
         }
 
         if (!Directory.Exists(full))
         {
-            AnsiConsole.MarkupLine($"[red]Folder does not exist:[/] {Markup.Escape(full)}");
-            return 1;
+            return Fail(settings.Json, $"Folder does not exist: {full}");
         }
 
         AddRootResult result = _library.AddRootWithValidation(full);
-        if (result.Status is AddRootStatus.Success or AddRootStatus.ConsolidatedChildren)
+        bool ok = result.Status is AddRootStatus.Success or AddRootStatus.ConsolidatedChildren;
+        if (settings.Json)
+        {
+            CliHelpers.WriteJson(new { added = ok, status = result.Status.ToString(), message = result.Message, path = full, consolidatedPaths = result.ConsolidatedPaths });
+            return ok ? 0 : 1;
+        }
+
+        if (ok)
         {
             AnsiConsole.MarkupLine($"[green]{Markup.Escape(result.Message)}[/]");
             return 0;
         }
 
         AnsiConsole.MarkupLine($"[red]{Markup.Escape(result.Message)}[/]");
+        return 1;
+    }
+
+    private static int Fail(bool json, string message)
+    {
+        if (json)
+        {
+            CliHelpers.WriteJson(new { error = message });
+            return 1;
+        }
+
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
         return 1;
     }
 }

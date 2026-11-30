@@ -1,7 +1,22 @@
+using System.Text.Json;
+using Spectre.Console;
+
 namespace Tagium.Cli;
 
 internal static class CliHelpers
 {
+    /// <summary>
+    /// True when stdin cannot prompt (redirected input, or a CI-style environment). In this
+    /// state destructive commands must not block on a confirm; they either have --yes or abort.
+    /// </summary>
+    public static bool IsNonInteractive =>
+        Console.IsInputRedirected
+        || string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Environment.GetEnvironmentVariable("CI"), "1", StringComparison.OrdinalIgnoreCase);
+
+    public static void WriteJson(object payload) =>
+        AnsiConsole.WriteLine(JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
+
     public static string GetDefaultOutputDirectory()
     {
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);

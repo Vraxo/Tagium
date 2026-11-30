@@ -52,46 +52,46 @@ public static class Program
                 cfg.AddCommand<FileCommand>("file")
                     .WithDescription("Show one file's catalog entry: tagium file <path>");
                 cfg.AddCommand<TagsCommand>("tags")
-                    .WithDescription("List tags with file counts and aliases.");
+                    .WithDescription("List tags with file counts and aliases. [[--json]]");
                 cfg.AddBranch("tag", tag =>
                 {
                     tag.AddCommand<TagCreateCommand>("create")
-                        .WithDescription("Create a tag: tagium tag create <name> [[--color <hex>]] [[--emoji <emoji>]]");
+                        .WithDescription("Create a tag: tagium tag create <name> [[--color <hex>]] [[--emoji <emoji>]] [[--json]]");
                     tag.AddCommand<TagRenameCommand>("rename")
-                        .WithDescription("Rename a tag: tagium tag rename <tag> <new-name> (rewrites embedded keywords)");
+                        .WithDescription("Rename a tag: tagium tag rename <tag> <new-name> [[--json]] (rewrites embedded keywords)");
                     tag.AddCommand<TagDeleteCommand>("delete")
-                        .WithDescription("Delete a tag and its assignments: tagium tag delete <tag> [[--yes]] (asks first)");
+                        .WithDescription("Delete a tag and its assignments: tagium tag delete <tag> [[--yes]] [[--json]] (asks first)");
                     tag.AddCommand<TagAssignCommand>("assign")
-                        .WithDescription("Tag files: tagium tag assign <tag> <file> [[<file>...]]");
+                        .WithDescription("Tag files: tagium tag assign <tag> <file> [[<file>...]] [[--json]]");
                     tag.AddCommand<TagUnassignCommand>("unassign")
-                        .WithDescription("Remove a tag from files: tagium tag unassign <tag> <file> [[<file>...]]");
+                        .WithDescription("Remove a tag from files: tagium tag unassign <tag> <file> [[<file>...]] [[--json]]");
                 });
                 cfg.AddBranch("alias", alias =>
                 {
                     alias.AddCommand<AliasAddCommand>("add")
-                        .WithDescription("Alias a tag: tagium alias add <tag> <alias>");
+                        .WithDescription("Alias a tag: tagium alias add <tag> <alias> [[--json]]");
                     alias.AddCommand<AliasRemoveCommand>("remove")
-                        .WithDescription("Remove an alias: tagium alias remove <tag> <alias>");
+                        .WithDescription("Remove an alias: tagium alias remove <tag> <alias> [[--json]]");
                     alias.AddCommand<AliasListCommand>("list")
                         .WithDescription("List a tag's aliases: tagium alias list <tag> [[--json]]");
                 });
                 cfg.AddBranch("roots", roots =>
                 {
                     roots.AddCommand<RootsListCommand>("list")
-                        .WithDescription("List library roots with enabled state and last scan time.");
+                        .WithDescription("List library roots with enabled state and last scan time. [[--json]]");
                     roots.AddCommand<RootsAddCommand>("add")
-                        .WithDescription("Register a library folder: tagium roots add <path>");
+                        .WithDescription("Register a library folder: tagium roots add <path> [[--json]]");
                     roots.AddCommand<RootsRemoveCommand>("remove")
-                        .WithDescription("Unregister a root and drop its cataloged entries: tagium roots remove <root> [[--yes]]");
+                        .WithDescription("Unregister a root and drop its cataloged entries: tagium roots remove <root> [[--yes]] [[--json]]");
                     roots.AddCommand<RootsEnableCommand>("enable")
-                        .WithDescription("Enable a library root: tagium roots enable <root>");
+                        .WithDescription("Enable a library root: tagium roots enable <root> [[--json]]");
                     roots.AddCommand<RootsDisableCommand>("disable")
-                        .WithDescription("Disable a library root: tagium roots disable <root>");
+                        .WithDescription("Disable a library root: tagium roots disable <root> [[--json]]");
                 });
                 cfg.AddCommand<RateCommand>("rate")
-                    .WithDescription("Set or clear file ratings: tagium rate <1-5|none> <file> [[<file>...]] (rewrites embedded keywords)");
+                    .WithDescription("Set or clear file ratings: tagium rate <1-5|none> <file> [[<file>...]] [[--json]] (rewrites embedded keywords)");
                 cfg.AddCommand<DuplicatesCommand>("duplicates")
-                    .WithDescription("List duplicate file groups by content hash.");
+                    .WithDescription("List duplicate file groups by content hash. [[--json]]");
             });
 
             return app.Run(args);

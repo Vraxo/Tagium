@@ -39,7 +39,7 @@ public sealed class PurgeMissingCommand : AsyncCommand<PurgeMissingCommand.Purge
             }
 
             bool confirmed = settings.Yes
-                || (!Console.IsInputRedirected
+                || (!CliHelpers.IsNonInteractive
                     && AnsiConsole.Confirm($"Remove {missing} missing file(s) from the catalog? Files on disk are not touched.", defaultValue: false));
 
             if (!confirmed)
@@ -65,7 +65,7 @@ public sealed class PurgeMissingCommand : AsyncCommand<PurgeMissingCommand.Purge
         }
 
         bool confirmedText = settings.Yes
-            || (!Console.IsInputRedirected
+            || (!CliHelpers.IsNonInteractive
                 && AnsiConsole.Confirm($"Remove {missingText} missing file(s) from the catalog? Files on disk are not touched.", defaultValue: false));
 
         if (!confirmedText)

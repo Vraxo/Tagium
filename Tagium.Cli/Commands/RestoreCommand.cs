@@ -59,7 +59,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
             }
 
             bool confirmed = settings.Yes
-                || (!Console.IsInputRedirected
+                || (!CliHelpers.IsNonInteractive
                     && AnsiConsole.Confirm("Overwrite the current library, cache and settings with the backup? This cannot be undone.", defaultValue: false));
 
             if (!confirmed)

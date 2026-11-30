@@ -26,25 +26,50 @@ public sealed class RateCommand : AsyncCommand<RateCommand.RateSettings>
 
         [CommandArgument(1, "<file>")]
         public string[] Files { get; set; } = [];
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, RateSettings settings, CancellationToken cancellationToken)
     {
         if (!TryParseRating(settings.Rating, out int? rating, out string? error))
         {
-            AnsiConsole.MarkupLine($"[red]{Markup.Escape(error!)}[/]");
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { error });
+            }
+            else
+            {
+                AnsiConsole.MarkupLine($"[red]{Markup.Escape(error!)}[/]");
+            }
+
             return 1;
         }
 
         if (settings.Files.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]Provide at least one file.[/]");
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { error = "Provide at least one file." });
+            }
+            else
+            {
+                AnsiConsole.MarkupLine("[red]Provide at least one file.[/]");
+            }
+
             return 1;
         }
 
         (List<FileEntry> resolved, List<string> unknown) = TagCliSupport.ResolveFiles(_files, settings.Files);
         if (unknown.Count > 0)
         {
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { error = "Files not in the catalog; run tagium scan first.", unknown });
+                return 1;
+            }
+
             foreach (string path in unknown)
             {
                 AnsiConsole.MarkupLine($"[red]Not in the catalog:[/] {Markup.Escape(path)}");
@@ -58,7 +83,15 @@ public sealed class RateCommand : AsyncCommand<RateCommand.RateSettings>
         int skipped = resolved.Count - toModify.Count;
         if (toModify.Count == 0)
         {
-            AnsiConsole.MarkupLine("[dim]Nothing to do — the files already have that rating.[/]");
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { updated = 0, skipped, rating, embeddedWritesFailed = 0 });
+            }
+            else
+            {
+                AnsiConsole.MarkupLine("[dim]Nothing to do — the files already have that rating.[/]");
+            }
+
             return 0;
         }
 
@@ -69,16 +102,26 @@ public sealed class RateCommand : AsyncCommand<RateCommand.RateSettings>
         try
         {
             _library.SetRatings(toModify.Select(file => file.Id), rating);
-            string summary = rating is null
-                ? $"[green]Cleared the rating[/] on {toModify.Count} file(s)"
-                : $"[green]Rated[/] {toModify.Count} file(s) {rating}/5";
-            if (skipped > 0)
+            if (!settings.Json)
             {
-                summary += $" ({skipped} already there)";
+                string summary = rating is null
+                    ? $"[green]Cleared the rating[/] on {toModify.Count} file(s)"
+                    : $"[green]Rated[/] {toModify.Count} file(s) {rating}/5";
+                if (skipped > 0)
+                {
+                    summary += $" ({skipped} already there)";
+                }
+
+                AnsiConsole.MarkupLine(summary);
             }
 
-            AnsiConsole.MarkupLine(summary);
-            await TagCliSupport.WaitForWritebackAsync(_library, toModify.Count, () => failed, _exifTool.IsEnabled);
+            int embeddedWritesFailed = await TagCliSupport.WaitForWritebackAsync(_library, toModify.Count, () => failed, _exifTool.IsEnabled, settings.Json);
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { updated = toModify.Count, skipped, rating, embeddedWritesFailed });
+                return 0;
+            }
+
             return 0;
         }
         finally
