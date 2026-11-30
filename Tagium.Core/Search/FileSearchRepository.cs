@@ -7,6 +7,7 @@ using Tagium.Core.Settings;
 
 namespace Tagium.Core.Search;
 
+[RegisterSingleton]
 public class FileSearchRepository
 {
     private readonly DatabaseManager _db;

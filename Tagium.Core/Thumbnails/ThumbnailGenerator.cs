@@ -3,6 +3,7 @@ using SkiaSharp;
 
 namespace Tagium.Core.Thumbnails;
 
+[RegisterSingleton]
 public class ThumbnailGenerator
 {
     private const int JpegQuality = 75;

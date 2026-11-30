@@ -4,6 +4,7 @@ using Tagium.Core;
 
 namespace Tagium.Core.Thumbnails;
 
+[RegisterSingleton]
 public class ThumbnailCache
 {
     private readonly ConcurrentDictionary<string, bool> _thumbnailCache = new(StringComparer.OrdinalIgnoreCase);

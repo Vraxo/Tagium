@@ -5,6 +5,7 @@ using Tagium.Core;
 
 namespace Tagium.Core.Tags;
 
+[RegisterSingleton]
 public class FileTagRepository
 {
     private readonly DatabaseManager _db;

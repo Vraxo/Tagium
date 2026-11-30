@@ -4,6 +4,7 @@ using Tagium.Core;
 
 namespace Tagium.Core.Library;
 
+[RegisterSingleton]
 public class LibraryRootRepository
 {
     private readonly DatabaseManager _db;

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 
 namespace Tagium.Core.Library;
 
+[RegisterSingleton]
 public class FileHasher
 {
     private readonly ILogger<FileHasher> _logger;

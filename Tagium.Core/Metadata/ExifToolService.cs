@@ -6,6 +6,7 @@ using System.Text.Json;
 
 namespace Tagium.Core.Metadata;
 
+[RegisterSingleton]
 public class ExifToolService : IDisposable
 {
     private readonly string _commandName;

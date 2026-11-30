@@ -6,6 +6,7 @@ using Tagium.Core.Tags;
 
 namespace Tagium.Core.Maintenance;
 
+[RegisterSingleton]
 public class DataExportService
 {
     private readonly FileRepository _fileRepo;

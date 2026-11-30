@@ -17,6 +17,7 @@ namespace Tagium.Core.Library;
 ///    tables. Tags are mapped only on import, never on a rescan, so re-reading a file does not
 ///    resurrect tags the user deleted.
 /// </summary>
+[RegisterSingleton]
 public sealed class MetadataImporter
 {
     private const string ImportedTagColor = "#757575";

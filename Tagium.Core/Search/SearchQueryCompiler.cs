@@ -6,6 +6,7 @@ namespace Tagium.Core.Search;
 
 public record CompiledQuery(string Sql, List<(string Name, object Value)> Parameters);
 
+[RegisterSingleton]
 public class SearchQueryCompiler
 {
     private readonly ILogger<SearchQueryCompiler> _logger;

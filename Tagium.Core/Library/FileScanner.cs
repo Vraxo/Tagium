@@ -11,6 +11,7 @@ namespace Tagium.Core.Library;
 /// would otherwise yield the same path twice, and a duplicate path would be processed twice in
 /// one scan. Only the topmost root of any nested set is walked.
 /// </summary>
+[RegisterSingleton]
 public sealed class FileScanner
 {
     private readonly ILogger<FileScanner> _logger;

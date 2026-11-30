@@ -18,6 +18,7 @@ public class SqliteGuidTypeHandler : SqlMapper.TypeHandler<Guid>
     }
 }
 
+[RegisterSingleton]
 public class DatabaseManager
 {
     public string LibraryDbPath { get; }

@@ -14,6 +14,7 @@ namespace Tagium.Core.Library;
 /// Candidates are grouped by size first so a large library does not hash everything against
 /// everything; only same-size pairs ever get hashed.
 /// </summary>
+[RegisterSingleton]
 public sealed class FileRelocator
 {
     private readonly FileHasher _fileHasher;

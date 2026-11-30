@@ -9,6 +9,7 @@ using Tagium.Core.Thumbnails;
 
 namespace Tagium.Core.Library;
 
+[RegisterSingleton]
 public class LibraryService
 {
     public bool CanUndo => _undoService.CanUndo;
