@@ -138,6 +138,18 @@
                                                                         aria-label="Set @tag.Name color to @color"></button>
                                                             }
                                                         </div>
+                                                        <div class="color-custom">
+                                                            <label class="color-custom-label" for="custom-color-@tag.Id">
+                                                                <i class="fa-solid fa-eyedropper fa-fw" aria-hidden="true"></i> Custom
+                                                            </label>
+                                                            <input id="custom-color-@tag.Id"
+                                                                   type="color"
+                                                                   class="color-custom-input"
+                                                                   value="@tag.ColorHex.ToLowerInvariant()"
+                                                                   @onchange="@(e => UpdateTagColor(tag, e.Value?.ToString() ?? tag.ColorHex))"
+                                                                   title="Pick a custom color"
+                                                                   aria-label="Custom color for @tag.Name" />
+                                                        </div>
                                                     </div>
                                                 </div>
                                             }
