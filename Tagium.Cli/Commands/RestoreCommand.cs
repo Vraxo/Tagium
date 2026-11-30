@@ -26,7 +26,7 @@ public sealed class RestoreCommand : AsyncCommand<RestoreCommand.RestoreSettings
         public bool Yes { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, RestoreSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, RestoreSettings settings, CancellationToken cancellationToken)
     {
         string source = Path.GetFullPath(settings.FilePath);
         if (!File.Exists(source))

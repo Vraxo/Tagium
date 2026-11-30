@@ -23,7 +23,7 @@ public sealed class BackupCommand : AsyncCommand<BackupCommand.BackupSettings>
         public string? Output { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, BackupSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, BackupSettings settings, CancellationToken cancellationToken)
     {
         string destination = CliHelpers.ResolveOutputPath(settings.Output, $"tagium_backup_{DateTime.Now:yyyyMMdd_HHmm}.zip");
         string tempDir = Path.Combine(Path.GetTempPath(), "tagium-backup-" + Guid.NewGuid().ToString("N"));

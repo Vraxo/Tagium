@@ -25,7 +25,7 @@ public sealed class ExportCommand : AsyncCommand<ExportCommand.ExportSettings>
         public string? Output { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, ExportSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, ExportSettings settings, CancellationToken cancellationToken)
     {
         bool isJson = string.Equals(settings.Format.Trim(), "json", StringComparison.OrdinalIgnoreCase);
         bool isCsv = string.Equals(settings.Format.Trim(), "csv", StringComparison.OrdinalIgnoreCase);

@@ -18,7 +18,7 @@ public sealed class IntegrityCommand : AsyncCommand<IntegrityCommand.IntegritySe
     {
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, IntegritySettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, IntegritySettings settings, CancellationToken cancellationToken)
     {
         IntegrityScanResult result = await AnsiConsole.Status()
             .Spinner(Spinner.Known.Dots)

@@ -24,7 +24,7 @@ public sealed class PurgeMissingCommand : AsyncCommand<PurgeMissingCommand.Purge
         public bool Yes { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, PurgeMissingSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, PurgeMissingSettings settings, CancellationToken cancellationToken)
     {
         IntegrityScanResult scan = await AnsiConsole.Status()
             .Spinner(Spinner.Known.Dots)

@@ -22,7 +22,7 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
     {
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, ThumbnailsSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, ThumbnailsSettings settings, CancellationToken cancellationToken)
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Console.CancelKeyPress += (_, e) =>

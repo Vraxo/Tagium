@@ -25,7 +25,7 @@ public sealed class StatsCommand : AsyncCommand<StatsCommand.StatsSettings>
         public bool Json { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, StatsSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, StatsSettings settings, CancellationToken cancellationToken)
     {
         LibraryStats stats = await Task.Run(_library.GetStats);
 
