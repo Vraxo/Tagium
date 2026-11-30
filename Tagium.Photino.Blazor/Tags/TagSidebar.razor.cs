@@ -74,7 +74,7 @@ public partial class TagSidebar : IDisposable
     protected override void OnInitialized()
     {
         RefreshData();
-        NavigationState.OnChange += StateHasChanged;
+        NavigationState.OnChange += RefreshOnStateChanged;
         Library.LibraryChanged += RefreshData;
         Settings.SettingsChanged += StateHasChanged;
     }
@@ -106,6 +106,9 @@ public partial class TagSidebar : IDisposable
             });
         });
     }
+
+    // NavigationState.OnChange can raise from flows that are off the render dispatcher; marshal.
+    private void RefreshOnStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void ToggleTagSearch()
     {
@@ -146,7 +149,7 @@ public partial class TagSidebar : IDisposable
 
     public void Dispose()
     {
-        NavigationState.OnChange -= StateHasChanged;
+        NavigationState.OnChange -= RefreshOnStateChanged;
         Library.LibraryChanged -= RefreshData;
         Settings.SettingsChanged -= StateHasChanged;
     }

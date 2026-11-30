@@ -51,11 +51,15 @@ public partial class MainLayout : IDisposable
         WindowEventHub.SettingsSaved += OnExternalSettingsSaved;
         Appearance.AppearanceChanged += OnAppearanceChanged;
         ScanService.ScanCompleted += ShowScanStatus;
-        NavigationState.OnChange += StateHasChanged;
-        FileBrowser.OnChange += StateHasChanged;
+        NavigationState.OnChange += RefreshOnStateChanged;
+        FileBrowser.OnChange += RefreshOnStateChanged;
         Library.LibraryChanged += OnLibraryChanged;
         Library.TagSyncFailed += OnTagSyncFailed;
     }
+
+    // FileBrowser.OnChange and NavigationState.OnChange can fire from a background thread
+    // (e.g. the initial library load), so subscribers must marshal to the render dispatcher.
+    private void RefreshOnStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -409,8 +413,8 @@ public partial class MainLayout : IDisposable
         WindowEventHub.SettingsSaved -= OnExternalSettingsSaved;
         Appearance.AppearanceChanged -= OnAppearanceChanged;
         ScanService.ScanCompleted -= ShowScanStatus;
-        NavigationState.OnChange -= StateHasChanged;
-        FileBrowser.OnChange -= StateHasChanged;
+        NavigationState.OnChange -= RefreshOnStateChanged;
+        FileBrowser.OnChange -= RefreshOnStateChanged;
         Library.LibraryChanged -= OnLibraryChanged;
         Library.TagSyncFailed -= OnTagSyncFailed;
 
