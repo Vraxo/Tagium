@@ -33,7 +33,7 @@ public static class Program
                 cfg.SetApplicationName("tagium");
 
                 cfg.AddCommand<ExportCommand>("export")
-                    .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [--output <path>]");
+                    .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [[--output <path>]]");
                 cfg.AddCommand<ScanCommand>("scan")
                     .WithDescription("Rescan every library root for new, changed or missing files.");
                 cfg.AddCommand<IntegrityCommand>("integrity")
