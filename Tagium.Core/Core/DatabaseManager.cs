@@ -31,11 +31,16 @@ public class DatabaseManager
     }
 
     public DatabaseManager(ILogger<DatabaseManager> logger)
+        : this(logger, AppDataHelper.GetBaseDirectory())
+    {
+    }
+
+    internal DatabaseManager(ILogger<DatabaseManager> logger, string baseDirectory)
     {
         _logger = logger;
-        string baseDir = AppDataHelper.GetBaseDirectory();
-        LibraryDbPath = Path.Combine(baseDir, "library.db");
-        CacheDbPath = Path.Combine(baseDir, "cache.db");
+        _ = Directory.CreateDirectory(baseDirectory);
+        LibraryDbPath = Path.Combine(baseDirectory, "library.db");
+        CacheDbPath = Path.Combine(baseDirectory, "cache.db");
         InitializeDatabases();
     }
 

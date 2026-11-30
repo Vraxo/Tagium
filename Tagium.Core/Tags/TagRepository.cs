@@ -203,22 +203,73 @@ public class TagRepository
         return conn.Query<Guid>("SELECT ParentTagId FROM TagHierarchy WHERE ChildTagId = @Child", new { Child = childId }).ToList();
     }
 
-    public void AddAlias(Guid tagId, string alias)
+    public bool AddAlias(Guid tagId, string alias)
     {
+        string canonical = TagFormatter.CanonicalizeName(alias);
+        if (canonical.Length == 0)
+        {
+            return false;
+        }
+
         using SqliteConnection conn = _db.GetConnection();
-        conn.Execute("INSERT OR IGNORE INTO TagAliases (Id, TagId, Alias) VALUES (@Id, @TagId, @Alias)", new { Id = Guid.NewGuid(), TagId = tagId, Alias = alias });
+        bool nameCollision = conn.QueryFirstOrDefault<int?>("SELECT 1 FROM Tags WHERE Name = @Name", new { Name = canonical }) is not null;
+        if (nameCollision)
+        {
+            return false;
+        }
+
+        int changed = conn.Execute("INSERT OR IGNORE INTO TagAliases (Id, TagId, Alias) VALUES (@Id, @TagId, @Alias)", new { Id = Guid.NewGuid(), TagId = tagId, Alias = canonical });
+        return changed > 0;
     }
 
     public void RemoveAlias(Guid tagId, string alias)
     {
+        string canonical = TagFormatter.CanonicalizeName(alias);
+        if (canonical.Length == 0)
+        {
+            return;
+        }
+
         using SqliteConnection conn = _db.GetConnection();
-        conn.Execute("DELETE FROM TagAliases WHERE TagId = @TagId AND Alias = @Alias", new { TagId = tagId, Alias = alias });
+        conn.Execute("DELETE FROM TagAliases WHERE TagId = @TagId AND Alias = @Alias", new { TagId = tagId, Alias = canonical });
     }
 
     public List<string> GetAliases(Guid tagId)
     {
         using SqliteConnection conn = _db.GetConnection();
-        return conn.Query<string>("SELECT Alias FROM TagAliases WHERE TagId = @TagId ORDER BY Alias ASC", new { TagId = tagId }).ToList();
+        return conn.Query<string>("SELECT Alias FROM TagAliases WHERE TagId = @TagId ORDER BY Alias COLLATE NOCASE ASC", new { TagId = tagId }).ToList();
+    }
+
+    public Dictionary<Guid, List<string>> GetAliasesByTagIds(IReadOnlyCollection<Guid> tagIds)
+    {
+        Dictionary<Guid, List<string>> result = [];
+        List<Guid> ids = tagIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return result;
+        }
+
+        using SqliteConnection conn = _db.GetConnection();
+        foreach (Guid[] idChunk in ids.Chunk(500))
+        {
+            IEnumerable<dynamic> rows = conn.Query(
+                "SELECT TagId, Alias FROM TagAliases WHERE TagId IN @TagIds ORDER BY Alias COLLATE NOCASE ASC",
+                new { TagIds = idChunk });
+
+            foreach (dynamic row in rows)
+            {
+                Guid tagId = Guid.Parse(Convert.ToString(row.TagId)!);
+                if (!result.TryGetValue(tagId, out List<string>? aliases))
+                {
+                    aliases = [];
+                    result[tagId] = aliases;
+                }
+
+                aliases.Add(Convert.ToString(row.Alias)!);
+            }
+        }
+
+        return result;
     }
 
     public Guid? ResolveTagId(string input)
@@ -231,6 +282,6 @@ public class TagRepository
 
         using SqliteConnection conn = _db.GetConnection();
         return conn.QueryFirstOrDefault<Guid?>("SELECT Id FROM Tags WHERE Name = @Name", new { Name = canonicalInput }) ??
-               conn.QueryFirstOrDefault<Guid?>("SELECT TagId FROM TagAliases WHERE Alias = @Alias", new { Alias = input.Trim() });
+               conn.QueryFirstOrDefault<Guid?>("SELECT TagId FROM TagAliases WHERE Alias = @Alias", new { Alias = canonicalInput });
     }
 }

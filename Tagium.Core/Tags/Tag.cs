@@ -8,6 +8,7 @@ public class Tag
     public string? Emoji { get; set; }
     public int FileCount { get; set; }
     public string? Category { get; set; }
+    public List<string> Aliases { get; set; } = [];
 
     public override string ToString()
     {

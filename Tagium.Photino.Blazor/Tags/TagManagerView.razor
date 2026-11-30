@@ -98,6 +98,7 @@
                                     <span class="sort-indicator" aria-hidden="true">@GetSortArrow(TagSortBy.Name)</span>
                                 </button>
                             </th>
+                            <th class="aliases-column" scope="col">Aliases</th>
                             <th class="count-column" scope="col" aria-sort="@GetAriaSort(TagSortBy.FileCount)">
                                 <button class="sort-button" type="button" @onclick="() => ToggleSort(TagSortBy.FileCount)">
                                     <span>Files</span>
@@ -157,6 +158,42 @@
                                            value="@tag.Name"
                                            @onchange="@(e => UpdateTagName(tag, e.Value?.ToString()))"
                                            aria-label="Name for @tag.Name" />
+                                </td>
+                                <td class="aliases-cell">
+                                    <div class="alias-chips">
+                                        @foreach (string alias in GetAliases(tag.Id))
+                                        {
+                                            <span class="alias-chip" title="Alias for @tag.Name">
+                                                @alias
+                                                <button class="alias-remove"
+                                                        type="button"
+                                                        title="Remove alias @alias"
+                                                        aria-label="Remove alias @alias from @tag.Name"
+                                                        @onclick="() => RemoveAlias(tag.Id, alias)">
+                                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                                                </button>
+                                            </span>
+                                        }
+                                        <input type="text"
+                                               class="alias-input"
+                                               value="@GetAliasInput(tag.Id)"
+                                               @oninput="@(e => SetAliasInput(tag.Id, e.Value?.ToString()))"
+                                               @onkeyup="@(e => HandleAliasKeyUp(e, tag.Id))"
+                                               placeholder="Add alias..."
+                                               aria-label="Add alias for @tag.Name" />
+                                        <button class="alias-add"
+                                                type="button"
+                                                @onclick="() => AddAlias(tag.Id)"
+                                                disabled="@(!CanAddAlias(tag.Id))"
+                                                title="Add alias for @tag.Name"
+                                                aria-label="Add alias for @tag.Name">
+                                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                    @if (GetAliasError(tag.Id) is { Length: > 0 } aliasError)
+                                    {
+                                        <div class="alias-error" role="status">@aliasError</div>
+                                    }
                                 </td>
                                 <td class="count-cell">
                                     <button class="count-button"

@@ -31,14 +31,28 @@ public class DataExportService
     {
         DatabaseExport data = BuildExportData();
         Dictionary<Guid, string> tagLookup = data.Tags.ToDictionary(t => t.Id, t => t.Name);
+        Dictionary<string, List<string>> aliasesByName = data.Tags
+            .Where(t => t.Aliases.Count > 0)
+            .ToDictionary(t => t.Name, t => t.Aliases, StringComparer.OrdinalIgnoreCase);
         StringBuilder sb = new();
 
-        _ = sb.AppendLine("Id,Path,Name,Hash,DateAdded,IsMissing,Size,ModifiedTime,Rating,Title,Description,Tags");
+        _ = sb.AppendLine("Id,Path,Name,Hash,DateAdded,IsMissing,Size,ModifiedTime,Rating,Title,Description,Tags,TagAliases");
 
         foreach (FileExportData file in data.Files)
         {
             string tags = string.Join(";", file.TagIds.Select(id => tagLookup.GetValueOrDefault(id, "unknown")));
-            string line = $"{file.Id},\"{Escape(file.Path)}\",\"{Escape(file.Name)}\",{file.Hash},{file.DateAdded},{file.IsMissing},{file.Size},{file.ModifiedTime},{file.Rating},\"{Escape(file.Title ?? string.Empty)}\",\"{Escape(file.Description ?? string.Empty)}\",\"{Escape(tags)}\"";
+            Dictionary<string, List<string>> fileAliases = [];
+            foreach (Guid tagId in file.TagIds)
+            {
+                string name = tagLookup.GetValueOrDefault(tagId, "unknown");
+                if (aliasesByName.TryGetValue(name, out List<string>? aliases))
+                {
+                    fileAliases[name] = aliases;
+                }
+            }
+
+            string tagAliases = JsonSerializer.Serialize(fileAliases);
+            string line = $"{file.Id},\"{Escape(file.Path)}\",\"{Escape(file.Name)}\",{file.Hash},{file.DateAdded},{file.IsMissing},{file.Size},{file.ModifiedTime},{file.Rating},\"{Escape(file.Title ?? string.Empty)}\",\"{Escape(file.Description ?? string.Empty)}\",\"{Escape(tags)}\",\"{Escape(tagAliases)}\"";
             _ = sb.AppendLine(line);
         }
 
@@ -49,6 +63,11 @@ public class DataExportService
     {
         List<FileEntry> files = _fileRepo.GetAll(SortBy.Path, SortDirection.Asc);
         List<Tag> tags = _tagRepo.GetAll();
+        Dictionary<Guid, List<string>> aliasesByTag = _tagRepo.GetAliasesByTagIds(tags.Select(t => t.Id).ToList());
+        foreach (Tag tag in tags)
+        {
+            tag.Aliases = aliasesByTag.GetValueOrDefault(tag.Id) ?? [];
+        }
 
         DatabaseExport export = new() { Tags = tags };
 

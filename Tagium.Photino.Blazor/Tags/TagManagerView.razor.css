@@ -204,7 +204,7 @@
 
 .tag-table {
     width: 100%;
-    min-width: 540px;
+    min-width: 780px;
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
@@ -237,6 +237,10 @@
 
 .tag-table tbody tr:hover {
     background: var(--panel-bg);
+}
+
+.aliases-column {
+    width: 250px;
 }
 
 .appearance-column {
@@ -391,6 +395,106 @@
 .emoji-input:focus {
     border-color: var(--border-color);
     background: var(--bg-color);
+}
+
+.aliases-cell {
+    overflow: hidden;
+}
+
+.alias-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2xs);
+}
+
+.alias-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 2px 0 var(--space-xs);
+    border: 1px solid var(--border-color);
+    border-radius: 11px;
+    background: var(--panel-bg);
+    color: var(--text-color);
+    font-size: var(--font-size-xs);
+    white-space: nowrap;
+}
+
+.alias-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    cursor: pointer;
+}
+
+.alias-remove:hover {
+    background: var(--surface-bg);
+    color: var(--danger-color);
+}
+
+.alias-input {
+    width: 96px;
+    height: 24px;
+    padding: 0 var(--space-xs);
+    box-sizing: border-box;
+    border: 1px dashed var(--border-color);
+    border-radius: var(--radius-sm);
+    outline: none;
+    background: transparent;
+    color: var(--text-color);
+    font-size: var(--font-size-xs);
+}
+
+.alias-input:focus {
+    border-style: solid;
+    border-color: var(--primary-color);
+}
+
+.alias-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.alias-add:hover:not(:disabled) {
+    background: var(--panel-bg);
+    color: var(--primary-color);
+}
+
+.alias-add:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.alias-error {
+    margin-top: 2px;
+    color: var(--danger-color);
+    font-size: var(--font-size-xs);
+}
+
+.alias-add:focus-visible,
+.alias-remove:focus-visible,
+.alias-input:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
 }
 
 .name-cell {

@@ -166,6 +166,28 @@ public class LibraryService
         return _tagRepo.GetAll(sortBy, direction);
     }
 
+    public Dictionary<Guid, List<string>> GetAliasesByTagIds(IEnumerable<Guid> tagIds)
+    {
+        return _tagRepo.GetAliasesByTagIds(tagIds.Distinct().ToList());
+    }
+
+    public bool AddTagAlias(Guid tagId, string alias)
+    {
+        bool added = _tagRepo.AddAlias(tagId, alias);
+        if (added)
+        {
+            LibraryChanged?.Invoke();
+        }
+
+        return added;
+    }
+
+    public void RemoveTagAlias(Guid tagId, string alias)
+    {
+        _tagRepo.RemoveAlias(tagId, alias);
+        LibraryChanged?.Invoke();
+    }
+
     public TagGraphData GetTagGraphData(int maxNodes = 120)
     {
         return _tagRepo.GetGraphData(maxNodes);
