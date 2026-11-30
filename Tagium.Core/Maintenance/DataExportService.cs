@@ -1,4 +1,4 @@
-﻿using System.Text;
+ï»¿using System.Text;
 using System.Text.Json;
 using Tagium.Core.Files;
 using Tagium.Core.Settings;
@@ -6,6 +6,7 @@ using Tagium.Core.Tags;
 
 namespace Tagium.Core.Maintenance;
 
+[RegisterSingleton]
 public class DataExportService
 {
     private readonly FileRepository _fileRepo;

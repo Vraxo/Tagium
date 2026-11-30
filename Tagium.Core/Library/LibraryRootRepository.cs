@@ -1,9 +1,10 @@
-﻿using Dapper;
+ï»¿using Dapper;
 using Microsoft.Data.Sqlite;
 using Tagium.Core;
 
 namespace Tagium.Core.Library;
 
+[RegisterSingleton]
 public class LibraryRootRepository
 {
     private readonly DatabaseManager _db;

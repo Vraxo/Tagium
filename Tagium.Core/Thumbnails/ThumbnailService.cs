@@ -4,6 +4,7 @@ using Tagium.Core.Files;
 
 namespace Tagium.Core.Thumbnails;
 
+[RegisterSingleton]
 public sealed class ThumbnailService
 {
     private readonly ThumbnailCache _cache;

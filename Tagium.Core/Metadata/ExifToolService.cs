@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+ï»¿using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -6,6 +6,7 @@ using System.Text.Json;
 
 namespace Tagium.Core.Metadata;
 
+[RegisterSingleton]
 public class ExifToolService : IDisposable
 {
     private readonly string _commandName;

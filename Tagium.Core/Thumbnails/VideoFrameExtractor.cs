@@ -1,8 +1,9 @@
-﻿using FFMpegCore;
+ï»¿using FFMpegCore;
 using Microsoft.Extensions.Logging;
 
 namespace Tagium.Core.Thumbnails;
 
+[RegisterSingleton]
 public class VideoFrameExtractor
 {
     private const int DefaultCaptureSeconds = 3;

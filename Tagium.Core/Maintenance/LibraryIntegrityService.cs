@@ -3,6 +3,7 @@ using Tagium.Core.Settings;
 
 namespace Tagium.Core.Maintenance;
 
+[RegisterSingleton]
 public class LibraryIntegrityService
 {
     private readonly FileRepository _fileRepo;

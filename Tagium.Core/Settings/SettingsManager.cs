@@ -5,6 +5,7 @@ using Tagium.Core.Search;
 
 namespace Tagium.Core.Settings;
 
+[RegisterSingleton]
 public class SettingsManager
 {
     public const int MaxRecentTags = 5;

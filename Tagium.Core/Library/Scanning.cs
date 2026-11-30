@@ -14,6 +14,7 @@ namespace Tagium.Core.Library;
 /// embedded metadata. This class holds no rules about files; it sequences those and records
 /// what happened in a <see cref="ScanContext"/>.
 /// </summary>
+[RegisterSingleton]
 public class LibraryScanService
 {
     private readonly LibraryRootRepository _rootRepo;

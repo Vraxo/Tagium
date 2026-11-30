@@ -1,5 +1,6 @@
-﻿namespace Tagium.Core;
+ï»¿namespace Tagium.Core;
 
+[RegisterSingleton]
 public class UndoService
 {
     private readonly Stack<IUndoCommand> _history = new();

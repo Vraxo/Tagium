@@ -1,4 +1,4 @@
-﻿using Dapper;
+ï»¿using Dapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using System.Data;
@@ -18,6 +18,7 @@ public class SqliteGuidTypeHandler : SqlMapper.TypeHandler<Guid>
     }
 }
 
+[RegisterSingleton]
 public class DatabaseManager
 {
     public string LibraryDbPath { get; }

@@ -1,4 +1,4 @@
-﻿using Dapper;
+ï»¿using Dapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Tagium.Core;
@@ -7,6 +7,7 @@ using Tagium.Core.Settings;
 
 namespace Tagium.Core.Search;
 
+[RegisterSingleton]
 public class FileSearchRepository
 {
     private readonly DatabaseManager _db;

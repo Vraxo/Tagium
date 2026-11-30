@@ -6,6 +6,7 @@ using Tagium.Core.Tags;
 
 namespace Tagium.Core.Files;
 
+[RegisterSingleton]
 public class FileRepository
 {
     private readonly DatabaseManager _db;

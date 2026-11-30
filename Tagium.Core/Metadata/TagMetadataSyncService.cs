@@ -10,6 +10,7 @@ namespace Tagium.Core.Metadata;
 /// handed one command at a time no matter how many files an edit touched, and a write that does not
 /// land is counted and reported instead of vanishing into a discarded task.
 /// </summary>
+[RegisterSingleton]
 public class TagMetadataSyncService : IDisposable
 {
     private readonly FileRepository _fileRepo;
