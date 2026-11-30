@@ -7,6 +7,12 @@ using Tagium.Core.Tags;
 
 namespace Tagium.Cli;
 
+/// <summary>
+/// What a canonical name collides with in the tag space: a tag of that name,
+/// or an alias of another tag.
+/// </summary>
+internal sealed record NameConflict(string Kind, Guid TagId, string TagName, int FileCount);
+
 internal static class TagCliSupport
 {
     public static Tag? ResolveTag(LibraryService library, string input)
@@ -31,6 +37,31 @@ internal static class TagCliSupport
         }
 
         AnsiConsole.MarkupLine($"[red]No tag '{Markup.Escape(input)}' found.[/] Tags are matched by exact name or full id; aliases are not accepted as tag identifiers.");
+    }
+
+    /// <summary>
+    /// Refines a canonical-name collision (as already detected by ResolveTagId) into what it
+    /// collides with: a tag of that name, or an alias owned by another tag. Returns null only
+    /// in a race where the conflict vanished between checks.
+    /// </summary>
+    public static NameConflict? ResolveNameConflict(LibraryService library, string canonical)
+    {
+        List<Tag> tags = library.GetTags();
+        Tag? direct = tags.FirstOrDefault(tag => string.Equals(tag.Name, canonical, StringComparison.OrdinalIgnoreCase));
+        if (direct is not null)
+        {
+            return new NameConflict("tag", direct.Id, direct.Name, direct.FileCount);
+        }
+
+        foreach (Tag tag in tags)
+        {
+            if (library.GetAliases(tag.Id).Contains(canonical, StringComparer.OrdinalIgnoreCase))
+            {
+                return new NameConflict("alias", tag.Id, tag.Name, tag.FileCount);
+            }
+        }
+
+        return null;
     }
 
     public static (List<FileEntry> Resolved, List<string> Unknown) ResolveFiles(FileRepository files, IReadOnlyList<string> paths)

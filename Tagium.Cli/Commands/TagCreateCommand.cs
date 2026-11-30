@@ -40,7 +40,7 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
 
         if (_library.ResolveTagId(canonical) is not null)
         {
-            return Fail(settings.Json, $"A tag or alias named '{canonical}' already exists.");
+            return ReportNameConflict(settings.Json, _library, canonical);
         }
 
         string color = "#757575";
@@ -82,6 +82,35 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
         if (json)
         {
             CliHelpers.WriteJson(new { error = message });
+            return 1;
+        }
+
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+        return 1;
+    }
+
+    private static int ReportNameConflict(bool json, LibraryService library, string canonical)
+    {
+        NameConflict? conflict = TagCliSupport.ResolveNameConflict(library, canonical);
+        string message = conflict is null
+            ? $"A tag or alias named '{canonical}' already exists."
+            : conflict.Kind == "tag"
+                ? $"A tag named '{canonical}' already exists ({conflict.FileCount} file(s))."
+                : $"'{canonical}' is already an alias of tag '{conflict.TagName}'.";
+
+        if (json)
+        {
+            CliHelpers.WriteJson(conflict is null
+                ? new
+                {
+                    error = message,
+                    existing = (object?)null
+                }
+                : new
+                {
+                    error = message,
+                    existing = (object?)new { kind = conflict.Kind, id = conflict.TagId, name = conflict.TagName, fileCount = conflict.FileCount }
+                });
             return 1;
         }
 
