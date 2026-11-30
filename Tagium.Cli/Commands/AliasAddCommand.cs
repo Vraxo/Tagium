@@ -21,6 +21,9 @@ public sealed class AliasAddCommand : Command<AliasAddCommand.AliasAddSettings>
 
         [CommandArgument(1, "<alias>")]
         public string Alias { get; set; } = string.Empty;
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override int Execute(CommandContext context, AliasAddSettings settings, CancellationToken cancellationToken)
@@ -28,24 +31,40 @@ public sealed class AliasAddCommand : Command<AliasAddCommand.AliasAddSettings>
         Tag? tag = TagCliSupport.ResolveTag(_library, settings.Tag);
         if (tag is null)
         {
-            TagCliSupport.ReportTagNotFound(settings.Tag);
+            TagCliSupport.ReportTagNotFound(settings.Tag, settings.Json);
             return 1;
         }
 
         string canonical = TagFormatter.CanonicalizeName(settings.Alias);
         if (canonical.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]Alias must not be empty.[/]");
-            return 1;
+            return Fail(settings.Json, "Alias must not be empty.");
         }
 
         if (!_library.AddTagAlias(tag.Id, canonical))
         {
-            AnsiConsole.MarkupLine($"[red]Could not add alias '{Markup.Escape(canonical)}' — it is already in use by a tag or another alias.[/]");
-            return 1;
+            return Fail(settings.Json, $"Could not add alias '{canonical}' — it is already in use by a tag or another alias.");
+        }
+
+        if (settings.Json)
+        {
+            CliHelpers.WriteJson(new { added = true, tag = tag.Name, tagId = tag.Id, alias = canonical });
+            return 0;
         }
 
         AnsiConsole.MarkupLine($"[green]Added alias[/] '{Markup.Escape(canonical)}' to tag '{Markup.Escape(tag.Name)}'");
         return 0;
+    }
+
+    private static int Fail(bool json, string message)
+    {
+        if (json)
+        {
+            CliHelpers.WriteJson(new { error = message });
+            return 1;
+        }
+
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+        return 1;
     }
 }

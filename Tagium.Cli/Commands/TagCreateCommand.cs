@@ -25,6 +25,9 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
 
         [CommandOption("--emoji <emoji>")]
         public string? Emoji { get; set; }
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override int Execute(CommandContext context, TagCreateSettings settings, CancellationToken cancellationToken)
@@ -32,14 +35,12 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
         string canonical = TagFormatter.CanonicalizeName(settings.Name);
         if (canonical.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]Tag name must not be empty.[/]");
-            return 1;
+            return Fail(settings.Json, "Tag name must not be empty.");
         }
 
         if (_library.ResolveTagId(canonical) is not null)
         {
-            AnsiConsole.MarkupLine($"[red]A tag or alias named '{Markup.Escape(canonical)}' already exists.[/]");
-            return 1;
+            return Fail(settings.Json, $"A tag or alias named '{canonical}' already exists.");
         }
 
         string color = "#757575";
@@ -48,8 +49,7 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
             string input = settings.Color.Trim();
             if (!Regex.IsMatch(input, "^#[0-9a-fA-F]{6}$"))
             {
-                AnsiConsole.MarkupLine($"[red]--color must look like #757575, got '{Markup.Escape(input)}'.[/]");
-                return 1;
+                return Fail(settings.Json, $"--color must look like #757575, got '{input}'.");
             }
 
             color = input.ToLowerInvariant();
@@ -61,13 +61,31 @@ public sealed class TagCreateCommand : Command<TagCreateCommand.TagCreateSetting
             emoji = settings.Emoji.Trim();
             if (emoji.Length > 4)
             {
-                AnsiConsole.MarkupLine("[red]--emoji must be at most 4 characters.[/]");
-                return 1;
+                return Fail(settings.Json, "--emoji must be at most 4 characters.");
             }
         }
 
         _library.AddTag(canonical, color, emoji);
+        Guid? id = _library.ResolveTagId(canonical);
+        if (settings.Json)
+        {
+            CliHelpers.WriteJson(new { created = true, name = canonical, id, color, emoji });
+            return 0;
+        }
+
         AnsiConsole.MarkupLine($"[green]Created tag[/] '{Markup.Escape(canonical)}' [{TagCliSupport.SafeColor(color)}]●[/]");
         return 0;
+    }
+
+    private static int Fail(bool json, string message)
+    {
+        if (json)
+        {
+            CliHelpers.WriteJson(new { error = message });
+            return 1;
+        }
+
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+        return 1;
     }
 }

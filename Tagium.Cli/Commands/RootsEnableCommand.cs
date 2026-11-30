@@ -16,10 +16,13 @@ public sealed class RootsEnableCommand : Command<RootsEnableCommand.RootsEnableS
     {
         [CommandArgument(0, "<root>")]
         public string Root { get; set; } = string.Empty;
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override int Execute(CommandContext context, RootsEnableSettings settings, CancellationToken cancellationToken)
     {
-        return TagCliSupport.SetRootEnabled(_library, settings.Root, enabled: true);
+        return TagCliSupport.SetRootEnabled(_library, settings.Root, enabled: true, json: settings.Json);
     }
 }

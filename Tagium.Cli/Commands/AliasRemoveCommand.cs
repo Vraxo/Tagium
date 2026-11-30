@@ -21,6 +21,9 @@ public sealed class AliasRemoveCommand : Command<AliasRemoveCommand.AliasRemoveS
 
         [CommandArgument(1, "<alias>")]
         public string Alias { get; set; } = string.Empty;
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override int Execute(CommandContext context, AliasRemoveSettings settings, CancellationToken cancellationToken)
@@ -28,25 +31,41 @@ public sealed class AliasRemoveCommand : Command<AliasRemoveCommand.AliasRemoveS
         Tag? tag = TagCliSupport.ResolveTag(_library, settings.Tag);
         if (tag is null)
         {
-            TagCliSupport.ReportTagNotFound(settings.Tag);
+            TagCliSupport.ReportTagNotFound(settings.Tag, settings.Json);
             return 1;
         }
 
         string canonical = TagFormatter.CanonicalizeName(settings.Alias);
         if (canonical.Length == 0)
         {
-            AnsiConsole.MarkupLine("[red]Alias must not be empty.[/]");
-            return 1;
+            return Fail(settings.Json, "Alias must not be empty.");
         }
 
         if (!_library.GetAliases(tag.Id).Contains(canonical))
         {
-            AnsiConsole.MarkupLine($"[yellow]Tag '{Markup.Escape(tag.Name)}' has no alias '{Markup.Escape(canonical)}'.[/]");
-            return 1;
+            return Fail(settings.Json, $"Tag '{tag.Name}' has no alias '{canonical}'.");
         }
 
         _library.RemoveTagAlias(tag.Id, canonical);
+        if (settings.Json)
+        {
+            CliHelpers.WriteJson(new { removed = true, tag = tag.Name, tagId = tag.Id, alias = canonical });
+            return 0;
+        }
+
         AnsiConsole.MarkupLine($"[green]Removed alias[/] '{Markup.Escape(canonical)}' from tag '{Markup.Escape(tag.Name)}'");
         return 0;
+    }
+
+    private static int Fail(bool json, string message)
+    {
+        if (json)
+        {
+            CliHelpers.WriteJson(new { error = message });
+            return 1;
+        }
+
+        AnsiConsole.MarkupLine($"[red]{Markup.Escape(message)}[/]");
+        return 1;
     }
 }

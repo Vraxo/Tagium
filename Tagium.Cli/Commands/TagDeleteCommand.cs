@@ -24,6 +24,9 @@ public sealed class TagDeleteCommand : AsyncCommand<TagDeleteCommand.TagDeleteSe
 
         [CommandOption("-y|--yes")]
         public bool Yes { get; set; }
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override async Task<int> ExecuteAsync(CommandContext context, TagDeleteSettings settings, CancellationToken cancellationToken)
@@ -31,16 +34,22 @@ public sealed class TagDeleteCommand : AsyncCommand<TagDeleteCommand.TagDeleteSe
         Tag? tag = TagCliSupport.ResolveTag(_library, settings.Tag);
         if (tag is null)
         {
-            TagCliSupport.ReportTagNotFound(settings.Tag);
+            TagCliSupport.ReportTagNotFound(settings.Tag, settings.Json);
             return 1;
         }
 
         bool confirmed = settings.Yes
-            || (!Console.IsInputRedirected
+            || (!CliHelpers.IsNonInteractive
                 && AnsiConsole.Confirm($"Delete tag '{tag.Name}'? It is assigned to {tag.FileCount} file(s); their embedded keywords will be rewritten without it. Files on disk are otherwise untouched.", defaultValue: false));
 
         if (!confirmed)
         {
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { cancelled = true });
+                return 2;
+            }
+
             AnsiConsole.MarkupLine("[yellow]Aborted.[/]");
             return 2;
         }
@@ -53,9 +62,20 @@ public sealed class TagDeleteCommand : AsyncCommand<TagDeleteCommand.TagDeleteSe
         _library.TagSyncFailed += OnFailed;
         try
         {
-            _library.DeleteTag(tag.Id);
-            AnsiConsole.MarkupLine($"[green]Deleted tag[/] '{Markup.Escape(name)}' ({affectedFiles} file(s) untagged).");
-            await TagCliSupport.WaitForWritebackAsync(_library, affectedFiles, () => failed, _exifTool.IsEnabled);
+            Guid id = tag.Id;
+            _library.DeleteTag(id);
+            if (!settings.Json)
+            {
+                AnsiConsole.MarkupLine($"[green]Deleted tag[/] '{Markup.Escape(name)}' ({affectedFiles} file(s) untagged).");
+            }
+
+            int embeddedWritesFailed = await TagCliSupport.WaitForWritebackAsync(_library, affectedFiles, () => failed, _exifTool.IsEnabled, settings.Json);
+            if (settings.Json)
+            {
+                CliHelpers.WriteJson(new { deleted = true, id, name, assignmentsRemoved = affectedFiles, embeddedWritesFailed });
+                return 0;
+            }
+
             return 0;
         }
         finally

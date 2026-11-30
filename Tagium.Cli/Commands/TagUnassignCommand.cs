@@ -25,10 +25,13 @@ public sealed class TagUnassignCommand : AsyncCommand<TagUnassignCommand.TagUnas
 
         [CommandArgument(1, "<file>")]
         public string[] Files { get; set; } = [];
+
+        [CommandOption("--json")]
+        public bool Json { get; set; }
     }
 
     public override Task<int> ExecuteAsync(CommandContext context, TagUnassignSettings settings, CancellationToken cancellationToken)
     {
-        return TagCliSupport.RunAssignmentAsync(_library, _files, _exifTool, settings.Tag, settings.Files, assign: false);
+        return TagCliSupport.RunAssignmentAsync(_library, _files, _exifTool, settings.Tag, settings.Files, assign: false, json: settings.Json);
     }
 }
