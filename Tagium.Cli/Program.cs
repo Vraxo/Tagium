@@ -30,6 +30,11 @@ public static class Program
             app.Configure(cfg =>
             {
                 cfg.SetApplicationName("tagium");
+                cfg.AddExample("roots", "add", "D:\\photos\\landscapes");
+                cfg.AddExample("tag", "create", "mountains", "--color", "#3B6EA5");
+                cfg.AddExample("tag", "assign", "mountains", "D:\\photos\\landscapes\\sunrise.jpg");
+                cfg.AddExample("search", "tag:mountains");
+                cfg.AddExample("file", "D:\\photos\\landscapes\\sunrise.jpg", "--json");
 
                 cfg.AddCommand<ExportCommand>("export")
                     .WithDescription("Export the catalog as JSON or CSV: tagium export <json|csv> [[--output <path>]]");
@@ -46,11 +51,11 @@ public static class Program
                 cfg.AddCommand<RestoreCommand>("restore")
                     .WithDescription("Restore the library database from a backup file (asks first; use --yes in scripts). [[--json]]");
                 cfg.AddCommand<StatsCommand>("stats")
-                    .WithDescription("Print whole-library counters (file counts, size, duplicates, tags, roots).");
+                    .WithDescription("Print whole-library counters (file counts, size, duplicates, tags, roots). [[--json]]");
                 cfg.AddCommand<SearchCommand>("search")
-                    .WithDescription("Search the catalog: tagium search \"<query>\" (e.g. tag:wallpaper rating:>=4) or --folder <path>");
+                    .WithDescription("Search the catalog: tagium search \"<query>\" (e.g. tag:wallpaper rating:>=4) or --folder <path> [[--json]]");
                 cfg.AddCommand<FileCommand>("file")
-                    .WithDescription("Show one file's catalog entry: tagium file <path>");
+                    .WithDescription("Show one file's catalog entry: tagium file <path> [[--json]]");
                 cfg.AddCommand<TagsCommand>("tags")
                     .WithDescription("List tags with file counts and aliases. [[--json]]");
                 cfg.AddBranch("tag", tag =>
