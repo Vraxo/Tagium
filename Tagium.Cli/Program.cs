@@ -33,6 +33,7 @@ public static class Program
                 cfg.SetHelpProvider(new TagiumHelpProvider(cfg.Settings));
                 cfg.AddExample("roots", "add", "D:\\photos\\landscapes");
                 cfg.AddExample("tag", "create", "mountains", "--color", "#3B6EA5");
+                cfg.AddExample("tag", "edit", "mountains", "--color", "#8BC34A");
                 cfg.AddExample("tag", "assign", "mountains", "D:\\photos\\landscapes\\sunrise.jpg");
                 cfg.AddExample("search", "tag:mountains");
                 cfg.AddExample("file", "D:\\photos\\landscapes\\sunrise.jpg", "--json");
