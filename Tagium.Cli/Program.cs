@@ -49,6 +49,30 @@ public static class Program
                     .WithDescription("Print whole-library counters (file counts, size, duplicates, tags, roots).");
                 cfg.AddCommand<SearchCommand>("search")
                     .WithDescription("Run the library search DSL, e.g. tagium search \"tag:wallpaper rating:>=4\".");
+                cfg.AddCommand<TagsCommand>("tags")
+                    .WithDescription("List tags with file counts and aliases.");
+                cfg.AddBranch("tag", tag =>
+                {
+                    tag.AddCommand<TagCreateCommand>("create")
+                        .WithDescription("Create a tag: tagium tag create <name> [[--color <hex>]] [[--emoji <emoji>]]");
+                    tag.AddCommand<TagRenameCommand>("rename")
+                        .WithDescription("Rename a tag: tagium tag rename <tag> <new-name> (rewrites embedded keywords)");
+                    tag.AddCommand<TagDeleteCommand>("delete")
+                        .WithDescription("Delete a tag and its assignments: tagium tag delete <tag> [[--yes]] (asks first)");
+                    tag.AddCommand<TagAssignCommand>("assign")
+                        .WithDescription("Tag files: tagium tag assign <tag> <file> [[<file>...]]");
+                    tag.AddCommand<TagUnassignCommand>("unassign")
+                        .WithDescription("Remove a tag from files: tagium tag unassign <tag> <file> [[<file>...]]");
+                });
+                cfg.AddBranch("alias", alias =>
+                {
+                    alias.AddCommand<AliasAddCommand>("add")
+                        .WithDescription("Alias a tag: tagium alias add <tag> <alias>");
+                    alias.AddCommand<AliasRemoveCommand>("remove")
+                        .WithDescription("Remove an alias: tagium alias remove <tag> <alias>");
+                    alias.AddCommand<AliasListCommand>("list")
+                        .WithDescription("List a tag's aliases: tagium alias list <tag>");
+                });
             });
 
             return app.Run(args);

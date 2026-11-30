@@ -168,6 +168,14 @@ public class FileRepository
             new { Hash = hash });
     }
 
+    public FileEntry? GetByPath(string path)
+    {
+        const string columns = "SELECT Id, Path, Name, Hash, DateAdded, IsMissing, Size, ModifiedTime, Rating, Title, Description FROM cache.Files";
+        using SqliteConnection conn = _db.GetConnection();
+        return conn.QueryFirstOrDefault<FileEntry>($"{columns} WHERE Path = @Path", new { Path = path })
+            ?? conn.QueryFirstOrDefault<FileEntry>($"{columns} WHERE Path = @Path COLLATE NOCASE", new { Path = path });
+    }
+
     public List<List<FileEntry>> GetDuplicateGroups()
     {
         using SqliteConnection conn = _db.GetConnection();

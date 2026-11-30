@@ -21,7 +21,7 @@ Desktop media library and file tagger for Windows, built with [.NET 11](https://
 - See library statistics — file counts, total size, missing/duplicate counts, tags, and a per-extension breakdown — from View Options → Library Statistics
 - Generate cached image and video thumbnails in the background
 - Customize the interface with JSON color themes, macOS-inspired and Windows 11 Fluent interface styles, UI zoom, and resizable sidebars; on supported Windows 11 builds, the Windows 11 style requests the native DWM Mica backdrop and uses WebView2's transparent default background to reveal it while retaining the standard Windows window frame
-- Check library integrity, purge missing entries, export catalogs to JSON or CSV, and back up or restore the database
+- Check library integrity, purge missing entries, export catalogs to JSON or CSV, back up or restore the database, and manage tags and aliases from the command line
 
 ## 🖼️ Supported Formats
 
@@ -73,8 +73,19 @@ out\tagium.exe stats
 | `tagium export <json\|csv> [--output <path>]` | Export the catalog to JSON or CSV |
 | `tagium stats [--json]` | Print whole-library counters (file counts, size, duplicates, tags, roots) |
 | `tagium search "<query>" [--limit N] [--json]` | Run the search DSL, e.g. `tag:wallpaper rating:>=4` |
+| `tagium tags [--json]` | List tags with file counts and aliases |
+| `tagium tag create <name> [--color <hex>] [--emoji <emoji>]` | Create a tag |
+| `tagium tag rename <tag> <new-name>` | Rename a tag (rewrites embedded keywords of affected files) |
+| `tagium tag delete <tag> [--yes]` | Delete a tag and its assignments (asks first; files otherwise untouched) |
+| `tagium tag assign <tag> <file> [<file> ...]` | Tag files in the catalog and rewrite their embedded keywords |
+| `tagium tag unassign <tag> <file> [<file> ...]` | Remove a tag from files |
+| `tagium alias add <tag> <alias>` | Alias a tag (aliases match in search and `tag:` queries) |
+| `tagium alias remove <tag> <alias>` | Remove an alias from a tag |
+| `tagium alias list <tag>` | List a tag's aliases |
 
-Exit code `0` means success; non-zero means something failed or was declined (usage errors surface as negative codes from the CLI framework). `--json` outputs are machine-readable; when stdin isn't interactive, `--yes` is required for destructive commands (`purge-missing`, `restore`).
+Tag arguments (`<tag>`) accept the exact tag name or full tag id; aliases are not accepted as tag identifiers. Tag mutations that touch file keywords rewrite embedded ExifTool metadata with the desktop app closed (the CLI exits only after the rewrites have settled). `tagium tag delete` requires `--yes` when stdin is not interactive, like `restore` and `purge-missing`.
+
+Exit code `0` means success; non-zero means something failed or was declined (usage errors surface as negative codes from the CLI framework). `--json` outputs are machine-readable; when stdin isn't interactive, `--yes` is required for destructive commands (`purge-missing`, `restore`, `tag delete`).
 
 > **Note:** the CLI and the desktop app both read and write `%LOCALAPPDATA%\Tagium`. Reads and exports are safe while the app is running (SQLite WAL); write operations (`scan`, `purge-missing`, `restore`, metadata sync) are best run with the desktop app closed. Diagnostics are appended to `tagium-cli.log` in the data directory.
 

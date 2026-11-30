@@ -171,6 +171,16 @@ public class LibraryService
         return _tagRepo.GetAliasesByTagIds(tagIds.Distinct().ToList());
     }
 
+    public List<string> GetAliases(Guid tagId)
+    {
+        return _tagRepo.GetAliases(tagId);
+    }
+
+    public Guid? ResolveTagId(string input)
+    {
+        return _tagRepo.ResolveTagId(input);
+    }
+
     public bool AddTagAlias(Guid tagId, string alias)
     {
         bool added = _tagRepo.AddAlias(tagId, alias);
@@ -233,9 +243,9 @@ public class LibraryService
 
     public AddRootResult AddRootWithValidation(string path) => _rootManager.AddWithValidation(path);
 
-    public void AddTag(string name)
+    public void AddTag(string name, string colorHex = "#757575", string? emoji = null)
     {
-        _tagRepo.Add(name, "#757575", null);
+        _tagRepo.Add(name, colorHex, emoji);
         LibraryChanged?.Invoke();
     }
 
