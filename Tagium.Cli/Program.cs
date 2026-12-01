@@ -58,10 +58,10 @@ public static class Program
                     .WithDescription("Search the DSL (tag:wallpaper, rating:>=4); --folder lists a folder [[--json]]");
                 cfg.AddCommand<FileCommand>("file")
                     .WithDescription("Show one file's catalog entry: tagium file <path> [[--json]]");
-                cfg.AddCommand<TagsCommand>("tags")
-                    .WithDescription("List tags with file counts and aliases. [[--json]]");
                 cfg.AddBranch("tag", tag =>
                 {
+                    tag.AddCommand<TagListCommand>("list")
+                        .WithDescription("List tags with file counts and aliases. [[--json]]");
                     tag.AddCommand<TagCreateCommand>("create")
                         .WithDescription("Create a tag: tagium tag create <name> [[--color <hex>]] [[--emoji <emoji>]] [[--json]]");
                     tag.AddCommand<TagEditCommand>("edit")

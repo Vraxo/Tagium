@@ -7,22 +7,22 @@ using Tagium.Core.Tags;
 
 namespace Tagium.Cli.Commands;
 
-public sealed class TagsCommand : Command<TagsCommand.TagsSettings>
+public sealed class TagListCommand : Command<TagListCommand.TagListSettings>
 {
     private readonly LibraryService _library;
 
-    public TagsCommand(LibraryService library)
+    public TagListCommand(LibraryService library)
     {
         _library = library;
     }
 
-    public sealed class TagsSettings : CommandSettings
+    public sealed class TagListSettings : CommandSettings
     {
         [CommandOption("--json")]
         public bool Json { get; set; }
     }
 
-    public override int Execute(CommandContext context, TagsSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, TagListSettings settings, CancellationToken cancellationToken)
     {
         List<Tag> tags = _library.GetTags();
         Dictionary<Guid, List<string>> aliases = _library.GetAliasesByTagIds(tags.Select(t => t.Id));
