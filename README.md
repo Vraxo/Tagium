@@ -53,7 +53,7 @@ Notes:
 
 - The release is unsigned, so the first launch may show “Windows protected your PC” — click **More info → Run anyway**.
 - Your library, tags, ratings, thumbnails and settings live in `%LOCALAPPDATA%\Tagium` and are shared with the CLI. Uninstalling = delete the extracted folder; that data stays put. To erase it, delete `%LOCALAPPDATA%\Tagium` as well.
-- Prefer a package manager? With [Scoop](https://scoop.sh): `scoop bucket add vraxo https://github.com/Vraxo/scoop-bucket`, then `scoop install tagium`; update with `scoop update tagium`, remove with `scoop uninstall tagium`.
+- Prefer a package manager? With [Scoop](https://scoop.sh): `scoop bucket add tagium https://github.com/Vraxo/Tagium`, then `scoop install tagium`; update with `scoop update tagium`, remove with `scoop uninstall tagium`.
 - Releases are built automatically from git tags by [`.github/workflows/release.yml`](.github/workflows/release.yml). Build from source instead below.
 
 ## 🚀 Quick Start
