@@ -52,6 +52,7 @@ No installer and no admin rights required — the app is a portable folder.
 Notes:
 
 - The release is unsigned, so the first launch may show “Windows protected your PC” — click **More info → Run anyway**.
+- Requires the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). It ships with up-to-date Windows 10 and 11; if the app shows a blank window or fails to start, install the **Evergreen WebView2 Runtime** first.
 - Your library, tags, ratings, thumbnails and settings live in `%LOCALAPPDATA%\Tagium` and are shared with the CLI. Uninstalling = delete the extracted folder; that data stays put. To erase it, delete `%LOCALAPPDATA%\Tagium` as well.
 - Prefer a package manager? With [Scoop](https://scoop.sh): `scoop bucket add tagium https://github.com/Vraxo/Tagium`, then `scoop install tagium`; update with `scoop update tagium`, remove with `scoop uninstall tagium`.
 - Releases are built automatically from git tags by [`.github/workflows/release.yml`](.github/workflows/release.yml). Build from source instead below.

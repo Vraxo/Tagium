@@ -50,6 +50,7 @@ jobs:
           dotnet publish Tagium.Photino.Blazor -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:DebugType=embedded -o artifacts/publish
           if (-not (Test-Path artifacts/publish/Tagium.exe)) { throw "Publish did not produce Tagium.exe — refusing to package" }
+          if (-not (Test-Path artifacts/publish/wwwroot/index.html)) { throw "Publish did not produce wwwroot/index.html — refusing to package a blank WebView app" }
           Get-ChildItem artifacts/publish | Select-Object Name, Length | Format-Table
 
       - name: Zip and checksum
