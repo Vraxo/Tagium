@@ -56,6 +56,8 @@ Build outputs are written to `artifacts/bin/`. On first launch, open **Settings 
 
 Tagium ships a headless CLI (`tagium`) for automation — nightly scans, scripted backups, and quick ad-hoc queries — that shares the same `Tagium.Core` services and data directory as the desktop app.
 
+> 🤖 Driving the CLI from a script or AI agent? [`agents/cli.md`](agents/cli.md) is a one-file agent reference: exit codes, the `--json` contract, non-interactive rules and the search DSL.
+
 ```powershell
 dotnet run --project Tagium.Cli -- scan
 # or, after `dotnet publish Tagium.Cli -o out`:
