@@ -4,16 +4,16 @@ using Tagium.Core.Library;
 
 namespace Tagium.Cli.Commands;
 
-public sealed class RootsAddCommand : Command<RootsAddCommand.RootsAddSettings>
+public sealed class RootAddCommand : Command<RootAddCommand.RootAddSettings>
 {
     private readonly LibraryService _library;
 
-    public RootsAddCommand(LibraryService library)
+    public RootAddCommand(LibraryService library)
     {
         _library = library;
     }
 
-    public sealed class RootsAddSettings : CommandSettings
+    public sealed class RootAddSettings : CommandSettings
     {
         [CommandArgument(0, "<path>")]
         public string Path { get; set; } = string.Empty;
@@ -22,7 +22,7 @@ public sealed class RootsAddCommand : Command<RootsAddCommand.RootsAddSettings>
         public bool Json { get; set; }
     }
 
-    public override int Execute(CommandContext context, RootsAddSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, RootAddSettings settings, CancellationToken cancellationToken)
     {
         string full;
         try

@@ -3,16 +3,16 @@ using Tagium.Core.Library;
 
 namespace Tagium.Cli.Commands;
 
-public sealed class RootsEnableCommand : Command<RootsEnableCommand.RootsEnableSettings>
+public sealed class RootEnableCommand : Command<RootEnableCommand.RootEnableSettings>
 {
     private readonly LibraryService _library;
 
-    public RootsEnableCommand(LibraryService library)
+    public RootEnableCommand(LibraryService library)
     {
         _library = library;
     }
 
-    public sealed class RootsEnableSettings : CommandSettings
+    public sealed class RootEnableSettings : CommandSettings
     {
         [CommandArgument(0, "<root>")]
         public string Root { get; set; } = string.Empty;
@@ -21,7 +21,7 @@ public sealed class RootsEnableCommand : Command<RootsEnableCommand.RootsEnableS
         public bool Json { get; set; }
     }
 
-    public override int Execute(CommandContext context, RootsEnableSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, RootEnableSettings settings, CancellationToken cancellationToken)
     {
         return TagCliSupport.SetRootEnabled(_library, settings.Root, enabled: true, json: settings.Json);
     }

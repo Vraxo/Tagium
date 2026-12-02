@@ -31,7 +31,7 @@ public static class Program
             {
                 cfg.SetApplicationName("tagium");
                 cfg.SetHelpProvider(new TagiumHelpProvider(cfg.Settings));
-                cfg.AddExample("roots", "add", "D:\\photos\\landscapes");
+                cfg.AddExample("root", "add", "D:\\photos\\landscapes");
                 cfg.AddExample("tag", "create", "mountains", "--color", "\"#3B6EA5\"");
                 cfg.AddExample("tag", "edit", "mountains", "--color", "\"#8BC34A\"");
                 cfg.AddExample("tag", "assign", "mountains", "D:\\photos\\landscapes\\sunrise.jpg");
@@ -84,17 +84,17 @@ public static class Program
                     alias.AddCommand<AliasListCommand>("list")
                         .WithDescription("List a tag's aliases.");
                 });
-                cfg.AddBranch("roots", roots =>
+                cfg.AddBranch("root", root =>
                 {
-                    roots.AddCommand<RootsListCommand>("list")
+                    root.AddCommand<RootListCommand>("list")
                         .WithDescription("List library roots with enabled state and last scan time.");
-                    roots.AddCommand<RootsAddCommand>("add")
+                    root.AddCommand<RootAddCommand>("add")
                         .WithDescription("Register a library folder.");
-                    roots.AddCommand<RootsRemoveCommand>("remove")
+                    root.AddCommand<RootRemoveCommand>("remove")
                         .WithDescription("Unregister a root and drop its cataloged entries (asks first; use --yes in scripts).");
-                    roots.AddCommand<RootsEnableCommand>("enable")
+                    root.AddCommand<RootEnableCommand>("enable")
                         .WithDescription("Enable a library root.");
-                    roots.AddCommand<RootsDisableCommand>("disable")
+                    root.AddCommand<RootDisableCommand>("disable")
                         .WithDescription("Disable a library root.");
                 });
                 cfg.AddCommand<RateCommand>("rate")

@@ -86,17 +86,17 @@ out\tagium.exe stats
 | `tagium alias add <tag> <alias> [--json]` | Alias a tag (aliases match in search and `tag:` queries) |
 | `tagium alias remove <tag> <alias> [--json]` | Remove an alias from a tag |
 | `tagium alias list <tag> [--json]` | List a tag's aliases |
-| `tagium roots list [--json]` | List library roots with enabled state and last scan time |
-| `tagium roots add <path> [--json]` | Register a library folder |
-| `tagium roots remove <root> [--yes] [--json]` | Unregister a root and drop its cataloged entries (asks first; files untouched) |
-| `tagium roots enable <root> [--json]` | Enable a library root for scanning |
-| `tagium roots disable <root> [--json]` | Disable a library root for scanning |
+| `tagium root list [--json]` | List library roots with enabled state and last scan time |
+| `tagium root add <path> [--json]` | Register a library folder |
+| `tagium root remove <root> [--yes] [--json]` | Unregister a root and drop its cataloged entries (asks first; files untouched) |
+| `tagium root enable <root> [--json]` | Enable a library root for scanning |
+| `tagium root disable <root> [--json]` | Disable a library root for scanning |
 | `tagium rate <1-5\|none> <file> [<file> ...] [--json]` | Set or clear file ratings (embedded keywords rewritten) |
 | `tagium duplicates [--json]` | List duplicate file groups by content hash |
 
-Tag arguments (`<tag>`) accept the exact tag name or full tag id; aliases are not accepted as tag identifiers. Root arguments (`<root>`) accept the full folder path (case-insensitive) or full root id. Tag mutations that touch file keywords rewrite embedded ExifTool metadata with the desktop app closed (the CLI exits only after the rewrites have settled). `tagium tag delete` and `tagium roots remove` require `--yes` when stdin is not interactive (stdin redirected or a `CI=true`/`CI=1` environment), like `restore` and `purge-missing` — otherwise the confirm prompt would block forever under an agent.
+Tag arguments (`<tag>`) accept the exact tag name or full tag id; aliases are not accepted as tag identifiers. Root arguments (`<root>`) accept the full folder path (case-insensitive) or full root id. Tag mutations that touch file keywords rewrite embedded ExifTool metadata with the desktop app closed (the CLI exits only after the rewrites have settled). `tagium tag delete` and `tagium root remove` require `--yes` when stdin is not interactive (stdin redirected or a `CI=true`/`CI=1` environment), like `restore` and `purge-missing` — otherwise the confirm prompt would block forever under an agent.
 
-Exit code `0` means success; `1` means something failed; `2` means the user (or a non-interactive run without `--yes`) declined the confirmation; usage errors surface as negative codes from the CLI framework. Every command supports `--json` and prints machine-readable camelCase output; abort paths emit JSON too (e.g. `{"cancelled": true}`). Mutations that rewrite embedded keywords report `embeddedWritesFailed` (number of files whose keywords could not be written) in their JSON payload — exit code stays `0` even then, because the catalog is authoritative; treat `embeddedWritesFailed > 0` as a partial success and inspect `tagium-cli.log` before assuming the files' embedded metadata changed. When stdin isn't interactive (redirected, or `CI=true`/`CI=1`), `--yes` is required for destructive commands (`purge-missing`, `restore`, `tag delete`, `roots remove`).
+Exit code `0` means success; `1` means something failed; `2` means the user (or a non-interactive run without `--yes`) declined the confirmation; usage errors surface as negative codes from the CLI framework. Every command supports `--json` and prints machine-readable camelCase output; abort paths emit JSON too (e.g. `{"cancelled": true}`). Mutations that rewrite embedded keywords report `embeddedWritesFailed` (number of files whose keywords could not be written) in their JSON payload — exit code stays `0` even then, because the catalog is authoritative; treat `embeddedWritesFailed > 0` as a partial success and inspect `tagium-cli.log` before assuming the files' embedded metadata changed. When stdin isn't interactive (redirected, or `CI=true`/`CI=1`), `--yes` is required for destructive commands (`purge-missing`, `restore`, `tag delete`, `root remove`).
 
 > **Note:** the CLI and the desktop app both read and write `%LOCALAPPDATA%\Tagium`. Reads and exports are safe while the app is running (SQLite WAL); write operations (`scan`, `purge-missing`, `restore`, metadata sync) are best run with the desktop app closed. Diagnostics are appended to `tagium-cli.log` in the data directory.
 
