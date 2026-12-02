@@ -10,9 +10,9 @@ namespace Tagium.Cli;
 /// Spectre.Console.Cli 0.57.2 renders a branch row in the COMMANDS grid from the branch's
 /// Description, but nothing in the public configuration API ever sets it (IBranchConfigurator
 /// only exposes WithAlias), so 'tag', 'alias' and 'roots' show as bare lines. This help provider
-/// subclasses the built-in one and only re-renders the COMMANDS section, injecting fallback
-/// descriptions for branches; everything else (usage, options, arguments, examples, footer) is
-/// the stock Spectre output.
+/// subclasses the built-in one, re-renders the COMMANDS section with fallback descriptions for
+/// branches, and emits the same fallback as a DESCRIPTION block on branch pages; everything else
+/// (usage, options, arguments, examples, footer) is the stock Spectre output.
 /// </summary>
 public sealed class TagiumHelpProvider : HelpProvider
 {
@@ -27,6 +27,20 @@ public sealed class TagiumHelpProvider : HelpProvider
     public TagiumHelpProvider(ICommandAppSettings settings)
         : base(settings)
     {
+    }
+
+    public override IEnumerable<IRenderable> GetDescription(ICommandModel model, ICommandInfo? command)
+    {
+        if (command is { IsBranch: true, Description: null }
+            && BranchDescriptions.TryGetValue(command.Name, out string? fallback))
+        {
+            string description = TrimTrailingPeriod ? fallback.TrimEnd('.') : fallback;
+            return [
+                new Text($"DESCRIPTION:\n{description}\n\n")
+            ];
+        }
+
+        return base.GetDescription(model, command);
     }
 
     public override IEnumerable<IRenderable> GetCommands(ICommandModel model, ICommandInfo? command)
