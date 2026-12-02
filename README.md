@@ -118,6 +118,17 @@ Exit code `0` means success; `1` means something failed; `2` means the user (or 
 
 > **Export details:** the JSON export lists each tag with an `aliases` array. The CSV export adds a trailing `TagAliases` column containing a JSON object mapping the row's tag names to their aliases (e.g. `{"beach":["seaside","shore"]}`), or an empty object when none of the file's tags have aliases.
 
+## 🏷️ Cutting a release
+
+Releases are cut from the Actions tab — no hand-typed versions:
+
+1. Actions → **Release** → *Run workflow*. The version defaults to today's date (UTC, `YYYY.M.D`); set the optional `version` input for a same-day re-release (e.g. `2026.12.3`).
+2. The workflow tags `main`, builds (the exe version comes from that tag), and drafts the release with `tagium-<version>-win-x64.zip` plus its `.sha256`.
+3. Download and verify (`Get-FileHash .\tagium-<version>-win-x64.zip -Algorithm SHA256`), launch the app, then publish the draft (`gh release edit v<version> --draft=false`).
+4. Publishing the draft bumps `bucket/tagium.json` automatically (bot commit on `main`), so `scoop update tagium` picks it up.
+
+The tag flow still works for explicit versions: `git tag v<version> && git push origin v<version>`.
+
 ## 🧹 Formatting
 
 A weekly Actions workflow runs `dotnet format` on `main` and opens a pull request if anything changed. CI does not check formatting, so pull requests are never blocked by it.

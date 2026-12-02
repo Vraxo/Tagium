@@ -1,18 +1,26 @@
 name: Release
 
-# Builds and publishes the Windows desktop app to GitHub Releases.
-# Triggered by pushing a semver tag, e.g. `git tag v1.0.0 && git push origin v1.0.0`.
-# The tag must match <Version> in Directory.Build.props.
+# How releases work:
+#   1. WEB: Actions -> Release -> Run workflow. Version defaults to today's date
+#      (UTC, YYYY.M.D); set the optional `version` input for a same-day
+#      re-release (e.g. 2026.12.3). The workflow tags main HEAD and continues.
+#   2. TAG: `git tag v<version> && git push origin v<version>` — explicit cut, same path.
+# In both cases the app is stamped with the resolved version (exe version always matches
+# the release), built, zipped + checksummed, and drafted. A human verifies and publishes
+# the draft with `gh release edit <tag> --draft=false`. Publishing fires the `manifest`
+# job, which bumps bucket/tagium.json so `scoop update tagium` sees the new release.
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Existing tag to build and release (e.g. v1.0.0)'
-        required: true
+      version:
+        description: 'Release version (empty = today, UTC; e.g. 2026.12.3 for a same-day re-release)'
+        required: false
         type: string
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -20,35 +28,58 @@ permissions:
 jobs:
   release:
     name: Publish Windows release
+    if: github.event_name != 'release'
     runs-on: windows-latest
     timeout-minutes: 20
 
     steps:
+      - name: Resolve version and checkout ref
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $raw = "${{ inputs.version }}".Trim()
+            if (-not $raw) { $raw = (Get-Date -AsUTC).ToString("yyyy.M.d") }
+            "checkout=main" >> $env:GITHUB_OUTPUT
+          }
+          else {
+            $raw = "${{ github.ref_name }}".TrimStart('v')
+            "checkout=${{ github.ref }}" >> $env:GITHUB_OUTPUT
+          }
+          if ($raw -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z\.\-]+)?$') { throw "Not a semver version: $raw" }
+          "version=$raw" >> $env:GITHUB_OUTPUT
+
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ steps.ver.outputs.checkout }}
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
 
-      - name: Derive and validate version
-        id: ver
+      # The tag is the version. Creating it is CI's job so nobody hand-edits
+      # <Version> in Directory.Build.props for a release ever again; the publish
+      # below stamps the exe from this same tag for the same reason.
+      - name: Create and push tag (dispatch only)
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $raw = "${{ github.event.inputs.tag || github.ref_name }}".TrimStart('v')
-          if ($raw -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z\.\-]+)?$') { throw "Not a semver tag: $raw" }
-          $props = Get-Content Directory.Build.props -Raw
-          if ($props -notmatch "<Version>($raw)</Version>") {
-            throw "Tag v$raw does not match <Version> in Directory.Build.props — bump it before tagging."
-          }
-          "version=$raw" >> $env:GITHUB_OUTPUT
+          $v = "${{ steps.ver.outputs.version }}"
+          $existing = git ls-remote --tags origin "refs/tags/v$v"
+          if ($existing) { throw "Tag v$v already exists — pick another version (e.g. today's next number)" }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$v" -m "Tagium $v"
+          git push origin "v$v"
 
       - name: Publish
         shell: pwsh
         run: |
           dotnet publish Tagium.Photino.Blazor -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:DebugType=embedded -o artifacts/publish
+            -p:PublishSingleFile=true -p:DebugType=embedded -p:Version=${{ steps.ver.outputs.version }} `
+            -o artifacts/publish
           if (-not (Test-Path artifacts/publish/Tagium.exe)) { throw "Publish did not produce Tagium.exe — refusing to package" }
           if (-not (Test-Path artifacts/publish/wwwroot/index.html)) { throw "Publish did not produce wwwroot/index.html — refusing to package a blank WebView app" }
           Get-ChildItem artifacts/publish | Select-Object Name, Length | Format-Table
@@ -68,10 +99,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG="v${{ steps.ver.outputs.version }}"
           # Draft first: a human verifies the zip + hash, then publishes with
-          # `gh release edit <tag> --draft=false` (or the GitHub UI). Nothing reaches
-          # the public Releases page until someone decides it should.
+          # `gh release edit <tag> --draft=false` (or the GitHub UI).
           gh release create "$TAG" \
             "${{ steps.pack.outputs.name }}.zip" \
             "${{ steps.pack.outputs.name }}.zip.sha256" \
@@ -79,3 +109,44 @@ jobs:
             --generate-notes \
             --verify-tag \
             --draft
+
+  manifest:
+    name: Bump Scoop manifest
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Bump bucket/tagium.json version
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="${{ github.event.release.tag_name }}"
+          ver="${ver#v}"
+          python3 - "$ver" <<'PY'
+          import re, sys
+          from pathlib import Path
+          ver = sys.argv[1]
+          p = Path("bucket/tagium.json")
+          src = p.read_text()
+          m = re.search(r'"version":\s*"([^"]+)"', src)
+          assert m, "version field not found in bucket/tagium.json"
+          cur = m.group(1)
+          def key(s):
+              return tuple(int(x) for x in s.split("-", 1)[0].split("."))
+          if key(cur) >= key(ver):
+              print(f"manifest already at {cur} (>= {ver}); nothing to do")
+              raise SystemExit(0)
+          p.write_text(src[:m.start()] + f'"version": "{ver}"' + src[m.end():])
+          print(f"manifest bumped {cur} -> {ver}")
+          PY
+          if git diff --quiet; then
+            echo "no changes"; exit 0
+          fi
+          git config user.name "tagium-release-bot"
+          git config user.email "41898282+tagium-release-bot@users.noreply.github.com"
+          git add bucket/tagium.json
+          git commit -m "chore(release): bump Scoop manifest to ${ver}"
+          git push origin main
