@@ -68,9 +68,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          # Draft first: a human verifies the zip + hash, then publishes with
+          # `gh release edit <tag> --draft=false` (or the GitHub UI). Nothing reaches
+          # the public Releases page until someone decides it should.
           gh release create "$TAG" \
             "${{ steps.pack.outputs.name }}.zip" \
             "${{ steps.pack.outputs.name }}.zip.sha256" \
             --title "Tagium ${{ steps.ver.outputs.version }}" \
             --generate-notes \
-            --verify-tag
+            --verify-tag \
+            --draft
