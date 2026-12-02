@@ -52,6 +52,7 @@ No installer and no admin rights required — the app is a portable folder.
 Notes:
 
 - The release is unsigned, so the first launch may show “Windows protected your PC” — click **More info → Run anyway**.
+- Requires the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). It ships with up-to-date Windows 10 and 11; if the app shows a blank window or fails to start, install the **Evergreen WebView2 Runtime** first.
 - Your library, tags, ratings, thumbnails and settings live in `%LOCALAPPDATA%\Tagium` and are shared with the CLI. Uninstalling = delete the extracted folder; that data stays put. To erase it, delete `%LOCALAPPDATA%\Tagium` as well.
 - Prefer a package manager? With [Scoop](https://scoop.sh): `scoop bucket add tagium https://github.com/Vraxo/Tagium`, then `scoop install tagium`; update with `scoop update tagium`, remove with `scoop uninstall tagium`.
 - Releases are built automatically from git tags by [`.github/workflows/release.yml`](.github/workflows/release.yml). Build from source instead below.
@@ -116,6 +117,17 @@ Exit code `0` means success; `1` means something failed; `2` means the user (or 
 > **Note:** the CLI and the desktop app both read and write `%LOCALAPPDATA%\Tagium`. Reads and exports are safe while the app is running (SQLite WAL); write operations (`scan`, `purge-missing`, `restore`, metadata sync) are best run with the desktop app closed. Diagnostics are appended to `tagium-cli.log` in the data directory.
 
 > **Export details:** the JSON export lists each tag with an `aliases` array. The CSV export adds a trailing `TagAliases` column containing a JSON object mapping the row's tag names to their aliases (e.g. `{"beach":["seaside","shore"]}`), or an empty object when none of the file's tags have aliases.
+
+## 🏷️ Cutting a release
+
+Releases are cut from the Actions tab — no hand-typed versions:
+
+1. Actions → **Release** → *Run workflow*. The version defaults to today's date (UTC, `YYYY.M.D`); set the optional `version` input for a same-day re-release (e.g. `2026.12.3`).
+2. The workflow tags `main`, builds (the exe version comes from that tag), and drafts the release with `tagium-<version>-win-x64.zip` plus its `.sha256`.
+3. Download and verify (`Get-FileHash .\tagium-<version>-win-x64.zip -Algorithm SHA256`), launch the app, then publish the draft (`gh release edit v<version> --draft=false`).
+4. Publishing the draft bumps `bucket/tagium.json` automatically (bot commit on `main`), so `scoop update tagium` picks it up.
+
+The tag flow still works for explicit versions: `git tag v<version> && git push origin v<version>`.
 
 ## 🧹 Formatting
 
