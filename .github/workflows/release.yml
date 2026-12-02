@@ -1,0 +1,76 @@
+name: Release
+
+# Builds and publishes the Windows desktop app to GitHub Releases.
+# Triggered by pushing a semver tag, e.g. `git tag v1.0.0 && git push origin v1.0.0`.
+# The tag must match <Version> in Directory.Build.props.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and release (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish Windows release
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Derive and validate version
+        id: ver
+        shell: pwsh
+        run: |
+          $raw = "${{ github.event.inputs.tag || github.ref_name }}".TrimStart('v')
+          if ($raw -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z\.\-]+)?$') { throw "Not a semver tag: $raw" }
+          $props = Get-Content Directory.Build.props -Raw
+          if ($props -notmatch "<Version>($raw)</Version>") {
+            throw "Tag v$raw does not match <Version> in Directory.Build.props — bump it before tagging."
+          }
+          "version=$raw" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish Tagium.Photino.Blazor -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:DebugType=embedded -o artifacts/publish
+          if (-not (Test-Path artifacts/publish/Tagium.exe)) { throw "Publish did not produce Tagium.exe — refusing to package" }
+          Get-ChildItem artifacts/publish | Select-Object Name, Length | Format-Table
+
+      - name: Zip and checksum
+        id: pack
+        shell: pwsh
+        run: |
+          $name = "tagium-${{ steps.ver.outputs.version }}-win-x64"
+          Compress-Archive -Path artifacts/publish/* -DestinationPath "$name.zip" -Force
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path "$name.zip.sha256" -Value $hash -NoNewline
+          "name=$name" >> $env:GITHUB_OUTPUT
+
+      - name: Create release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          gh release create "$TAG" \
+            "${{ steps.pack.outputs.name }}.zip" \
+            "${{ steps.pack.outputs.name }}.zip.sha256" \
+            --title "Tagium ${{ steps.ver.outputs.version }}" \
+            --generate-notes \
+            --verify-tag
