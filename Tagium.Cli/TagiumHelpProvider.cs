@@ -9,7 +9,7 @@ namespace Tagium.Cli;
 /// <summary>
 /// Spectre.Console.Cli 0.57.2 renders a branch row in the COMMANDS grid from the branch's
 /// Description, but nothing in the public configuration API ever sets it (IBranchConfigurator
-/// only exposes WithAlias), so 'tag', 'alias' and 'roots' show as bare lines. This help provider
+/// only exposes WithAlias), so 'tag', 'alias' and 'root' show as bare lines. This help provider
 /// subclasses the built-in one, re-renders the COMMANDS section with fallback descriptions for
 /// branches, and emits the same fallback as a DESCRIPTION block on branch pages; everything else
 /// (usage, options, arguments, examples, footer) is the stock Spectre output.
@@ -21,7 +21,7 @@ public sealed class TagiumHelpProvider : HelpProvider
         {
             ["tag"] = "Manage tags: list, create, edit, rename, delete, assign, unassign.",
             ["alias"] = "Manage tag aliases (aliases match in search and tag: queries).",
-            ["roots"] = "Manage library roots: list, add, remove, enable, disable.",
+            ["root"] = "Manage library roots: list, add, remove, enable, disable.",
         };
 
     public TagiumHelpProvider(ICommandAppSettings settings)

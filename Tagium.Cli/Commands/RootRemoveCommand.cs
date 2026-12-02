@@ -4,16 +4,16 @@ using Tagium.Core.Library;
 
 namespace Tagium.Cli.Commands;
 
-public sealed class RootsRemoveCommand : AsyncCommand<RootsRemoveCommand.RootsRemoveSettings>
+public sealed class RootRemoveCommand : AsyncCommand<RootRemoveCommand.RootRemoveSettings>
 {
     private readonly LibraryService _library;
 
-    public RootsRemoveCommand(LibraryService library)
+    public RootRemoveCommand(LibraryService library)
     {
         _library = library;
     }
 
-    public sealed class RootsRemoveSettings : CommandSettings
+    public sealed class RootRemoveSettings : CommandSettings
     {
         [CommandArgument(0, "<root>")]
         public string Root { get; set; } = string.Empty;
@@ -25,7 +25,7 @@ public sealed class RootsRemoveCommand : AsyncCommand<RootsRemoveCommand.RootsRe
         public bool Json { get; set; }
     }
 
-    public override async Task<int> ExecuteAsync(CommandContext context, RootsRemoveSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, RootRemoveSettings settings, CancellationToken cancellationToken)
     {
         LibraryRoot? root = TagCliSupport.ResolveRoot(_library, settings.Root);
         if (root is null)

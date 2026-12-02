@@ -16,7 +16,7 @@ If this and `tagium --help` disagree, trust the binary; fix this file in the sam
 - `--json`: every command except `export`. Pretty-printed camelCase stdout
 - Abort paths print JSON too (`{"cancelled": true}`). Branch on exit code, never on output shape
 - Exit codes: `0` ok · `1` failure · `2` confirmation declined (incl. non-interactive without `--yes`) · negative = usage error
-- Non-interactive (stdin redirected or `CI=true`/`CI=1`): destructive commands need `--yes` — `purge-missing`, `restore`, `tag delete`, `roots remove` — or the prompt blocks forever
+- Non-interactive (stdin redirected or `CI=true`/`CI=1`): destructive commands need `--yes` — `purge-missing`, `restore`, `tag delete`, `root remove` — or the prompt blocks forever
 - `<tag>` = exact name or full id; aliases rejected
 - `<root>` = full path (case-insensitive) or full id
 - Files must be in the catalog, else `Files not in the catalog; run tagium scan first`
@@ -47,7 +47,7 @@ All commands take `--json`, except `export` (output *is* the format).
   - `add <tag> <alias>`
   - `remove <tag> <alias>`
   - `list <tag>` — aliases match in search and `tag:` queries
-- `roots`
+- `root`
   - `list` · `enable <root>` · `disable <root>`
   - `add <path>`
   - `remove <root> [--yes]` — asks first; files untouched
@@ -83,7 +83,7 @@ Mirrors `Tagium.Core/Search/SearchSyntaxHelp.cs` (tests compile every example th
 
 ## Operating order
 
-1. Orient read-only: `stats`, `tag list`, `roots list`, `search`
+1. Orient read-only: `stats`, `tag list`, `root list`, `search`
 2. `backup` before anything destructive
 3. `--yes` only when deliberate
 4. Re-verify; check `embeddedWritesFailed` after keyword rewrites

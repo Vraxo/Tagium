@@ -6,22 +6,22 @@ using Tagium.Core.Library;
 
 namespace Tagium.Cli.Commands;
 
-public sealed class RootsListCommand : Command<RootsListCommand.RootsListSettings>
+public sealed class RootListCommand : Command<RootListCommand.RootListSettings>
 {
     private readonly LibraryService _library;
 
-    public RootsListCommand(LibraryService library)
+    public RootListCommand(LibraryService library)
     {
         _library = library;
     }
 
-    public sealed class RootsListSettings : CommandSettings
+    public sealed class RootListSettings : CommandSettings
     {
         [CommandOption("--json")]
         public bool Json { get; set; }
     }
 
-    public override int Execute(CommandContext context, RootsListSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, RootListSettings settings, CancellationToken cancellationToken)
     {
         List<LibraryRoot> roots = _library.GetRoots();
 
@@ -41,7 +41,7 @@ public sealed class RootsListCommand : Command<RootsListCommand.RootsListSetting
 
         if (roots.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]No library roots registered.[/] Add one with: tagium roots add <path>");
+            AnsiConsole.MarkupLine("[yellow]No library roots registered.[/] Add one with: tagium root add <path>");
             return 0;
         }
 
