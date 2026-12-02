@@ -4,8 +4,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UseArtifactsOutput>true</UseArtifactsOutput>
-    <!-- Single source of truth for the product version. Bump for each release; the release
-         workflow asserts the tag matches this value. -->
-    <Version>1.0.0</Version>
+    <!-- Single source of truth for the product version: YYYY.M.D (no leading zeros),
+         e.g. today's release is v2026.12.2. One release per day; the third component may be
+         incremented past the day if a second release ships on the same date.
+         The release workflow asserts the tag matches this value. -->
+    <Version>2026.12.2</Version>
   </PropertyGroup>
 </Project>
