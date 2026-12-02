@@ -24,39 +24,36 @@ If this and `tagium --help` disagree, trust the binary; fix this file in the sam
 
 ## Commands
 
-```
-scan [--json] | integrity [--json] | purge-missing [--yes] [--json]
-thumbnails [--json] | duplicates [--json] | stats [--json]
-backup [--output <path>] [--json]      # zip of library.db + cache.db + settings.json
-restore [--yes] [--json] <file>        # overwrites current data files; backup first
-export <json|csv> [--output <path>]    # no --json; output IS the format
-search "<query>" [--limit N] [--json] [--folder <path>]
-file <path> [--json]
+All commands take `--json`, except `export` (output *is* the format).
 
-tag list [--json]
-tag create <name> [--color <hex>] [--emoji <emoji>] [--json]
-tag edit <tag> [--color <hex>] [--emoji <emoji>] [--clear-emoji] [--json]
-tag rename <tag> <new-name> [--json]                   # rewrites embedded keywords
-tag delete <tag> [--yes] [--json]                      # asks first
-tag assign <tag> <file> [<file> ...] [--json]          # rewrites embedded keywords
-tag unassign <tag> <file> [<file> ...] [--json]
+- `scan` · `integrity` · `thumbnails` · `duplicates` · `stats`
+- `file <path>`
+- `purge-missing [--yes]` — asks first
+- `backup [-o <path>]` — zip of `library.db` + `cache.db` + `settings.json`
+- `restore [--yes] <file>` — overwrites current data files; back up first
+- `export <json|csv> [-o <path>]`
+  - JSON output: per-tag `aliases` arrays; CSV adds a trailing `TagAliases` column (JSON object name→aliases)
+- `search "<query>" [-n N] [--folder <path>]`
+  - `--folder`: direct children, non-recursive — this path is not the DSL
+- `tag`
+  - `list`
+  - `create <name> [--color <hex>] [--emoji <emoji>]`
+  - `edit <tag> [--color <hex>] [--emoji <emoji>] [--clear-emoji]`
+  - `rename <tag> <new-name>` — rewrites embedded keywords
+  - `delete <tag> [--yes]` — asks first
+  - `assign <tag> <file>…` — rewrites embedded keywords
+  - `unassign <tag> <file>…`
+- `alias`
+  - `add <tag> <alias>`
+  - `remove <tag> <alias>`
+  - `list <tag>` — aliases match in search and `tag:` queries
+- `roots`
+  - `list` · `enable <root>` · `disable <root>`
+  - `add <path>`
+  - `remove <root> [--yes]` — asks first; files untouched
+- `rate <1-5|none> <file>…` — rewrites embedded keywords
 
-alias add <tag> <alias> [--json]
-alias remove <tag> <alias> [--json]
-alias list <tag> [--json]
-
-roots list [--json]
-roots add <path> [--json]
-roots remove <root> [--yes] [--json]                   # asks first; files untouched
-roots enable <root> [--json] | roots disable <root> [--json]
-
-rate <1-5|none> <file> [<file> ...] [--json]           # rewrites embedded keywords
-```
-
-Notes:
-- export: JSON has per-tag `aliases` arrays; CSV adds a trailing `TagAliases` column (JSON object name→aliases)
-- `search --folder <path>`: direct children, non-recursive; this path is not the DSL
-- `-o` = `--output`, `-y` = `--yes`, `-n` = `--limit`
+Shell shorthands: `-o` = `--output`, `-y` = `--yes`, `-n` = `--limit`.
 
 ## Search DSL (`tagium search`)
 
