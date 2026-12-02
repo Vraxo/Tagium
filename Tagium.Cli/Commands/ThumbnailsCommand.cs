@@ -85,14 +85,19 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
 
         try
         {
-            await AnsiConsole.Status()
-                .Spinner(Spinner.Known.Dots)
-                .StartAsync("Generating thumbnails…", async ctx =>
+            await AnsiConsole.Progress()
+                .AutoClear(false)
+                .Columns(
+                    new TaskDescriptionColumn(),
+                    new ProgressBarColumn(),
+                    new PercentageColumn(),
+                    new ElapsedTimeColumn())
+                .StartAsync(async ctx =>
                 {
+                    ProgressTask task = ctx.AddTask("Generating thumbnails", maxValue: missing.Count);
                     foreach (FileEntry file in missing)
                     {
                         cts.Token.ThrowIfCancellationRequested();
-                        ctx.Status = $"Generating thumbnails… {processed + 1}/{missing.Count}";
                         try
                         {
                             await _thumbnails.GenerateThumbnailAsync(file, cancellationToken: cts.Token);
@@ -107,6 +112,11 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
                         }
 
                         processed++;
+                        task.Value = processed;
+                        if (failures > 0)
+                        {
+                            task.Description = $"Generating thumbnails ({failures} failed)";
+                        }
                     }
                 });
         }
