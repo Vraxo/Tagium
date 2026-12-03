@@ -41,7 +41,14 @@
 
 ## 📦 Install
 
-Tagium is distributed as a portable folder. No installer or administrator rights are required.
+**With [Scoop](https://scoop.sh/):**
+
+```powershell
+scoop bucket add tagium https://github.com/Vraxo/Tagium
+scoop install tagium
+```
+
+**Or manually** — Tagium is distributed as a portable folder. No installer or administrator rights are required.
 
 1. Download the latest `tagium-<version>-win-x64.zip` from [GitHub Releases](https://github.com/Vraxo/Tagium/releases).
 2. Extract it to a folder of your choice.
