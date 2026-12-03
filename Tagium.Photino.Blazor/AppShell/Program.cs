@@ -85,6 +85,7 @@ public class Program
 
             _ = mainWindow
                 .SetTitle("Tagium")
+                .SetIconFile(Path.Combine(AppContext.BaseDirectory, "tagium-icon.ico"))
                 .SetUseOsDefaultSize(false)
                 .SetSize(1200, 800)
                 .Center()
@@ -121,6 +122,7 @@ public class Program
                 {
                     window
                         .SetTitle("Tagium Settings")
+                        .SetIconFile(Path.Combine(AppContext.BaseDirectory, "tagium-icon.ico"))
                         .SetUseOsDefaultSize(false)
                         .SetSize(820, 720)
                         .Center()
