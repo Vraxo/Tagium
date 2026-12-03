@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <title>Tagium</title>
+  <defs>
+    <linearGradient id="tile" x1="20" y1="12" x2="236" y2="244" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#292A36"/>
+      <stop offset="1" stop-color="#171820"/>
+    </linearGradient>
+    <linearGradient id="lavender" x1="53" y1="21" x2="205" y2="169" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C3B1FF"/>
+      <stop offset="1" stop-color="#9479F4"/>
+    </linearGradient>
+    <linearGradient id="lime" x1="53" y1="75" x2="205" y2="223" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D5F18A"/>
+      <stop offset="1" stop-color="#A9D85D"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="53" y1="48" x2="205" y2="196" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AE8ED"/>
+      <stop offset="1" stop-color="#45BFCF"/>
+    </linearGradient>
+    <filter id="shadow" x="30" y="12" width="198" height="232" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="1.5"/>
+  <path d="M53 78 137 48l68 43v75l-84 30-68-39V78Z" fill="#000" opacity=".22" filter="url(#shadow)"/>
+  <path d="m53 78 84-30 68 43v75l-84 30-68-39V78Z" fill="url(#cyan)"/>
+  <circle cx="77" cy="97" r="7" fill="#25313A"/>
+  <path d="m53 105 84-30 68 43v75l-84 30-68-39v-79Z" fill="url(#lime)"/>
+  <circle cx="77" cy="124" r="7" fill="#29352B"/>
+  <path d="m53 51 84-30 68 43v75l-84 30-68-39V51Z" fill="url(#lavender)"/>
+  <circle cx="77" cy="70" r="7" fill="#302B43"/>
+</svg>
