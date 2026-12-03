@@ -164,11 +164,26 @@ jobs:
           cur = m.group(1)
           def key(s):
               return tuple(int(x) for x in s.split("-", 1)[0].split("."))
+          if key(cur) > key(ver):
+              print(f"manifest already at {cur} (newer than {ver}); nothing to do")
+              raise SystemExit(0)
+
+          # Atomic, ver-coherent rewrite: version (only forward), live download url
+          # (digits-only match — the $version autoupdate templates stay untouched),
+          # literal hash. Never leave version/url/hash pointing at different releases.
           if key(cur) < key(ver):
               src = src[:m.start()] + f'"version": "{ver}"' + src[m.end():]
               print(f"version bumped {cur} -> {ver}")
           else:
-              print(f"version already at {cur} (>= {ver}); keeping it")
+              print(f"version already at {cur}; repairing url/hash if needed")
+
+          u = re.search(r'releases/download/v\d+(?:\.\d+){2}/tagium-\d+(?:\.\d+){2}-win-x64\.zip', src)
+          assert u, "live download url not found in bucket/tagium.json"
+          if ver not in u.group(0):
+              src = src[:u.start()] + f"releases/download/v{ver}/tagium-{ver}-win-x64.zip" + src[u.end():]
+              print("url bumped to v" + ver)
+          else:
+              print("url already matches v" + ver)
 
           h = re.search(r'"hash":\s*"([a-fA-F0-9]{64})"', src)
           assert h, "literal hash not found — autoupdate/hash.url belongs in autoupdate, not architecture"
@@ -178,6 +193,8 @@ jobs:
           else:
               print("hash already matches published sidecar")
 
+          assert f"releases/download/v{ver}/tagium-{ver}-win-x64.zip" in src, "url coherence check failed"
+          assert f'"hash": "{new_hash}"' in src, "hash coherence check failed"
           p.write_text(src)
           PY
           if git diff --quiet; then
