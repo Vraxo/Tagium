@@ -20,7 +20,6 @@ public sealed class ThumbnailService
     private readonly object _queueLock = new();
 
     private CancellationTokenSource? _bgQueueCts;
-    private bool _isBgQueueRunning = false;
 
     private const int DefaultThumbnailSize = 300;
 
@@ -159,7 +158,6 @@ public sealed class ThumbnailService
 
         _ = Task.Run(async () =>
         {
-            _isBgQueueRunning = true;
             _logger.LogInformation("Starting background thumbnail pre-generation queue");
             try
             {
@@ -222,7 +220,6 @@ public sealed class ThumbnailService
             }
             finally
             {
-                _isBgQueueRunning = false;
             }
         }, token);
     }
