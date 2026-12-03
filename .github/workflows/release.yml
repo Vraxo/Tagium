@@ -8,7 +8,10 @@ name: Release
 # In both cases the app is stamped with the resolved version (exe version always matches
 # the release), built, zipped + checksummed, and drafted. A human verifies and publishes
 # the draft with `gh release edit <tag> --draft=false`. Publishing fires the `manifest`
-# job, which bumps bucket/tagium.json so `scoop update tagium` sees the new release.
+# job, which bumps bucket/tagium.json and opens a tiny auto-bump PR (branch protection
+# on main blocks direct pushes). Merge that PR so `scoop update tagium` sees the release.
+# Manual re-run any time: Actions -> Release -> Run workflow, set `version` and tick
+# `manifest_only` (skips build/tag/release).
 
 on:
   push:
@@ -19,8 +22,13 @@ on:
         description: 'Release version (empty = today, UTC; e.g. 2026.12.3 for a same-day re-release)'
         required: false
         type: string
+      manifest_only:
+        description: 'Only bump bucket/tagium.json for `version` (skip build/tag/release)'
+        required: false
+        type: boolean
+        default: false
   release:
-    types: [published]
+    types: [published, released]
 
 permissions:
   contents: write
@@ -28,7 +36,7 @@ permissions:
 jobs:
   release:
     name: Publish Windows release
-    if: github.event_name != 'release'
+    if: github.event_name != 'release' && !(github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: windows-latest
     timeout-minutes: 20
 
@@ -112,9 +120,12 @@ jobs:
 
   manifest:
     name: Bump Scoop manifest
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -125,8 +136,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ver="${{ github.event.release.tag_name }}"
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            ver="${{ github.event.release.tag_name }}"
+          else
+            ver="${{ inputs.version }}"
+          fi
           ver="${ver#v}"
+          if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "need a version like 2026.12.3 — pass the 'version' input together with manifest_only"; exit 1
+          fi
           asset="tagium-${ver}-win-x64.zip.sha256"
           rm -rf /tmp/manifest-rel && mkdir -p /tmp/manifest-rel
           gh release download "v${ver}" --repo "${{ github.repository }}" --pattern "$asset" --dir /tmp/manifest-rel
@@ -165,8 +183,15 @@ jobs:
           if git diff --quiet; then
             echo "no changes"; exit 0
           fi
+          branch="manifest-bump-v${ver}"
           git config user.name "tagium-release-bot"
           git config user.email "41898282+tagium-release-bot@users.noreply.github.com"
+          git checkout -b "$branch"
           git add bucket/tagium.json
           git commit -m "chore(release): bump Scoop manifest to v${ver}"
-          git push origin main
+          git push --force-with-lease -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore(release): bump Scoop manifest to v${ver}" \
+            --body "Automated bump of bucket/tagium.json (version + literal sha256) to the published v${ver} assets. Merge this to make v${ver} visible to \`scoop update\`." \
+          || echo "PR for $branch already exists — branch is pushed; open the PR manually if needed"
+
