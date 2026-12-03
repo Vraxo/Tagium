@@ -5,9 +5,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/Vraxo/Tagium/releases/download/v2026.12.2/tagium-2026.12.2-win-x64.zip",
-      "hash": {
-        "url": "https://github.com/Vraxo/Tagium/releases/download/v2026.12.2/tagium-2026.12.2-win-x64.zip.sha256"
-      }
+      "hash": "bcb35235e59f0d09451d1e88542ac81b94a6ad8b9a7c1205268f45a47dc4d76f"
     }
   },
   "bin": "Tagium.exe",
