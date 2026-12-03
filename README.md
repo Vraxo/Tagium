@@ -1,4 +1,6 @@
-# 🏷️ Tagium
+<p align="center">
+  <img src="assets/tagium-banner.svg" alt="Tagium — Organize the details" width="100%">
+</p>
 
 [![CI](https://github.com/Vraxo/Tagium/actions/workflows/ci.yml/badge.svg)](https://github.com/Vraxo/Tagium/actions/workflows/ci.yml)
 
