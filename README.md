@@ -12,7 +12,7 @@
   <a href="https://github.com/Vraxo/Tagium/actions/workflows/ci.yml"><img src="https://github.com/Vraxo/Tagium/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-## Features
+## ✨ Features
 
 - Index multiple folders in place and track moved or renamed files across scans.
 - Browse images and videos in grid or list views, with folder navigation and configurable pagination.
@@ -24,14 +24,14 @@
 - Customize the interface with themes, Fluent and macOS-inspired styles, density, zoom, and resizable sidebars.
 - Use the command-line interface for scans, searches, backups, exports, and automation.
 
-## Supported Formats
+## 🖼️ Supported Formats
 
 | Type | Extensions |
 | :--- | :--- |
 | Images | `.jpg`, `.jpeg`, `.png`, `.bmp`, `.gif`, `.webp` |
 | Videos | `.mp4`, `.mkv`, `.mov`, `.avi`, `.wmv`, `.webm` |
 
-## Requirements
+## 📋 Requirements
 
 - Windows 10/11 (x64)
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
@@ -39,7 +39,7 @@
 
 [ExifTool](https://exiftool.org/) is optional for reading and writing embedded metadata. [FFmpeg](https://ffmpeg.org/) is optional for video thumbnails. Without either tool, Tagium remains usable; videos receive placeholder thumbnails when FFmpeg is unavailable.
 
-## Install
+## 📦 Install
 
 Tagium is distributed as a portable folder. No installer or administrator rights are required.
 
@@ -49,7 +49,7 @@ Tagium is distributed as a portable folder. No installer or administrator rights
 
 The first launch may display a Windows SmartScreen warning because releases are unsigned. Select **More info → Run anyway** if you trust the download.
 
-## Build from Source
+## 🛠️ Build from Source
 
 ```powershell
 git clone https://github.com/Vraxo/Tagium.git
@@ -60,19 +60,19 @@ dotnet run --project Tagium.Photino.Blazor
 
 On first launch, open **Settings → Library Folders** to add folders and start the initial scan. Build outputs are written to `artifacts/bin/`.
 
-## Command Line
+## 💻 Command Line
 
 Tagium includes a headless CLI that shares the desktop app's services and data directory. It supports scanning, integrity checks, backups, restore, catalog export, search, tags, aliases, ratings, and library roots.
 
 See the [CLI reference](docs/cli.md) for commands, arguments, JSON output, and automation guidance.
 
-## Documentation
+## 📚 Documentation
 
 - [CLI reference](docs/cli.md)
 - [Search syntax and keyboard shortcuts](docs/usage.md)
 - [UI design guide](Tagium.Photino.Blazor/design.md)
 
-## Project Structure
+## 🗂️ Project Structure
 
 | Project | Purpose |
 | :--- | :--- |
@@ -81,13 +81,13 @@ See the [CLI reference](docs/cli.md) for commands, arguments, JSON output, and a
 | [Tagium.Cli](Tagium.Cli) | Headless command-line interface |
 | [Tagium.Core.Tests](Tagium.Core.Tests) | Unit tests |
 
-## Data and Backups
+## 💾 Data and Backups
 
 Tagium stores its database, settings, and thumbnail cache in `%LOCALAPPDATA%\\Tagium`. The desktop app and CLI share this data.
 
 Back up your library regularly using **Settings** or `tagium backup`. Uninstalling the portable app does not remove this data; delete the `%LOCALAPPDATA%\\Tagium` folder separately if you want to erase it.
 
-## Tests
+## 🧪 Tests
 
 ```powershell
 dotnet test Tagium.slnx
