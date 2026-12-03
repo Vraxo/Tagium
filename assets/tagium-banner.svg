@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" fill="none">
+  <title>Tagium banner</title>
+  <desc>A wide, minimalist Tagium banner with the layered gradient tag symbol and a clean wordmark on a deep charcoal background.</desc>
+  <defs>
+    <linearGradient id="background" x1="120" y1="30" x2="1500" y2="590" gradientUnits="userSpaceOnUse"><stop stop-color="#39353D"/><stop offset="1" stop-color="#242127"/></linearGradient>
+    <linearGradient id="frontTag" x1="170" y1="155" x2="510" y2="455" gradientUnits="userSpaceOnUse"><stop stop-color="#A9DC76"/><stop offset=".52" stop-color="#78DCE8"/><stop offset="1" stop-color="#65C6D8"/></linearGradient>
+    <linearGradient id="backTag" x1="280" y1="90" x2="540" y2="370" gradientUnits="userSpaceOnUse"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#AB9DF2"/></linearGradient>
+    <linearGradient id="wordmark" x1="650" y1="205" x2="1120" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#F5F1F7"/><stop offset="1" stop-color="#CFC8D4"/></linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(390 0 0 260 360 300)" gradientUnits="userSpaceOnUse"><stop stop-color="#8BD8D5" stop-opacity=".13"/><stop offset="1" stop-color="#8BD8D5" stop-opacity="0"/></radialGradient>
+    <filter id="softShadow" x="90" y="55" width="540" height="500" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="1600" height="600" rx="36" fill="url(#background)"/><rect width="1600" height="600" rx="36" fill="url(#glow)"/>
+  <rect x="1.5" y="1.5" width="1597" height="597" rx="34.5" stroke="#FFFFFF" stroke-opacity=".055" stroke-width="3"/>
+  <path d="M1110 0V600" stroke="#FFFFFF" stroke-opacity=".055"/><path d="M1160 0V600" stroke="#FFFFFF" stroke-opacity=".025"/>
+  <circle cx="1450" cy="105" r="2" fill="#FFFFFF" opacity=".22"/><circle cx="1490" cy="105" r="2" fill="#FFFFFF" opacity=".12"/><circle cx="1530" cy="105" r="2" fill="#FFFFFF" opacity=".08"/><path d="M1270 500H1515" stroke="#FFFFFF" stroke-opacity=".07"/>
+  <path d="M204 156H366L478 268C497 287 497 317 478 336L366 448H204C178 448 157 427 157 401V203C157 177 178 156 204 156Z" fill="#09080B" opacity=".48" filter="url(#softShadow)"/>
+  <path d="M302 83H435C449 83 461 88 471 98L566 193C585 212 585 242 566 261L471 356C461 366 449 371 435 371H302C276 371 255 350 255 324V130C255 104 276 83 302 83Z" fill="url(#backTag)"/><circle cx="539" cy="227" r="19" fill="#302B35"/>
+  <path d="M204 156H366C380 156 393 162 403 172L509 278C528 297 528 327 509 346L403 452C393 462 380 468 366 468H204C178 468 157 447 157 421V203C157 177 178 156 204 156Z" fill="url(#frontTag)"/>
+  <circle cx="454" cy="312" r="20" fill="#302D33"/><circle cx="454" cy="312" r="20" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
+  <path d="M229 246H318M229 294H288M229 342H303" stroke="#25343A" stroke-linecap="round" stroke-width="14" opacity=".24"/>
+  <text x="650" y="318" fill="url(#wordmark)" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="112" font-weight="650" letter-spacing="9">TAGIUM</text>
+  <rect x="656" y="365" width="74" height="5" rx="2.5" fill="#8BD8D5" opacity=".9"/>
+  <text x="656" y="414" fill="#B9B2BF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="450" letter-spacing="5" opacity=".82">ORGANIZE THE DETAILS</text>
+</svg>
