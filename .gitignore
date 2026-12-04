@@ -21,3 +21,7 @@ publish/
 coalesce-run.bat
 coalesce.md
 coalesce.toml
+
+# Python release automation tests
+__pycache__/
+*.py[cod]

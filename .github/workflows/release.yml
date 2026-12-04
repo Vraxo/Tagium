@@ -6,13 +6,15 @@ name: Release
 #      re-release (e.g. 2026.12.3). The workflow tags main HEAD and continues.
 #   2. TAG: `git tag v<version> && git push origin v<version>` — explicit cut, same path.
 # In both cases the app is stamped with the resolved version (exe version always matches
-# the release), built, zipped + checksummed, and drafted. A human verifies and publishes
-# the draft with `gh release edit <tag> --draft=false`. Publishing fires the `manifest`
-# job, which bumps bucket/tagium.json and opens a tiny auto-bump PR (branch protection
-# on main blocks direct pushes). Merge that PR so `scoop update tagium` sees the release.
-# Manual re-run any time: Actions -> Release -> Run workflow, set `version` and tick
-# `manifest_only` (skips build/tag/release); also tick `manifest_cli` only if that
-# version's archive contains cli/tagium.exe.
+# the release), then published in two ZIPs: self-contained (the existing default asset name)
+# and framework-dependent (requires the .NET 11 runtime). Both are checksummed and drafted.
+# A human verifies the assets + hashes, then publishes the draft with
+# `gh release edit <tag> --draft=false`. Publishing fires the `manifest` job, which bumps
+# the self-contained and framework-dependent Scoop manifests and opens an auto-bump PR
+# (branch protection on main blocks direct pushes). Merge that PR so Scoop sees the release.
+# Manual re-run: Actions -> Release -> Run workflow, set `version` and tick `manifest_only`
+# (skips build/tag/release); tick `manifest_cli` and/or `manifest_fdd` only if the selected
+# release contains those assets.
 
 on:
   push:
@@ -24,12 +26,17 @@ on:
         required: false
         type: string
       manifest_only:
-        description: 'Only bump bucket/tagium.json for `version` (skip build/tag/release)'
+        description: 'Only bump Scoop manifests for `version` (skip build/tag/release)'
         required: false
         type: boolean
         default: false
       manifest_cli:
-        description: 'Point the Scoop `tagium` shim at cli/tagium.exe (only if that release archive includes the CLI)'
+        description: 'Point the standalone Scoop `tagium` shim at cli/tagium.exe (only if that archive includes the CLI)'
+        required: false
+        type: boolean
+        default: false
+      manifest_fdd:
+        description: 'Create/update tagium-fdd for a release with the framework-dependent ZIP'
         required: false
         type: boolean
         default: false
@@ -90,32 +97,21 @@ jobs:
           git tag -a "v$v" -m "Tagium $v"
           git push origin "v$v"
 
-      - name: Publish
+      - name: Publish self-contained and framework-dependent variants
         shell: pwsh
         run: |
-          dotnet publish Tagium.Photino.Blazor -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:DebugType=embedded -p:Version=${{ steps.ver.outputs.version }} `
-            -o artifacts/publish
-          if (-not (Test-Path artifacts/publish/Tagium.exe)) { throw "Publish did not produce Tagium.exe — refusing to package" }
-          if (-not (Test-Path artifacts/publish/wwwroot/index.html)) { throw "Publish did not produce wwwroot/index.html — refusing to package a blank WebView app" }
+          & "./.github/scripts/publish-variants.ps1" `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -OutputDirectory "artifacts/publish"
 
-          # Keep the CLI in its own directory: Windows treats Tagium.exe and tagium.exe
-          # as the same filename, and the Scoop shim must target the CLI, not the GUI.
-          dotnet publish Tagium.Cli -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:DebugType=embedded -p:Version=${{ steps.ver.outputs.version }} `
-            -o artifacts/publish/cli
-          if (-not (Test-Path artifacts/publish/cli/tagium.exe)) { throw "Publish did not produce cli/tagium.exe — refusing to package without the CLI" }
-          Get-ChildItem artifacts/publish -Recurse | Select-Object FullName, Length | Format-Table
-
-      - name: Zip and checksum
+      - name: Package and checksum both variants
         id: pack
         shell: pwsh
         run: |
-          $name = "tagium-${{ steps.ver.outputs.version }}-win-x64"
-          Compress-Archive -Path artifacts/publish/* -DestinationPath "$name.zip" -Force
-          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -Path "$name.zip.sha256" -Value $hash -NoNewline
-          "name=$name" >> $env:GITHUB_OUTPUT
+          & "./.github/scripts/package-variants.ps1" `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -PublishDirectory "artifacts/publish" `
+            -ArtifactDirectory "."
 
       - name: Create release
         shell: bash
@@ -123,18 +119,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${{ steps.ver.outputs.version }}"
-          # Draft first: a human verifies the zip + hash, then publishes with
+          # Draft first: a human verifies both ZIPs + hashes, then publishes with
           # `gh release edit <tag> --draft=false` (or the GitHub UI).
           gh release create "$TAG" \
             "${{ steps.pack.outputs.name }}.zip" \
             "${{ steps.pack.outputs.name }}.zip.sha256" \
+            "${{ steps.pack.outputs.fdd_name }}.zip" \
+            "${{ steps.pack.outputs.fdd_name }}.zip.sha256" \
             --title "Tagium ${{ steps.ver.outputs.version }}" \
             --generate-notes \
             --verify-tag \
             --draft
 
   manifest:
-    name: Bump Scoop manifest
+    name: Bump Scoop manifests
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -148,7 +146,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - name: Bump bucket/tagium.json version, hash and CLI shim
+      - name: Update standalone and framework-dependent Scoop manifests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -157,81 +155,49 @@ jobs:
           if [[ "${{ github.event_name }}" == "release" ]]; then
             ver="${{ github.event.release.tag_name }}"
             include_cli=true
+            include_fdd=true
           else
             ver="${{ inputs.version }}"
             include_cli="${{ inputs.manifest_cli }}"
+            include_fdd="${{ inputs.manifest_fdd }}"
           fi
           ver="${ver#v}"
           if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "need a version like 2026.12.3 — pass the 'version' input together with manifest_only"; exit 1
           fi
-          asset="tagium-${ver}-win-x64.zip.sha256"
-          rm -rf /tmp/manifest-rel && mkdir -p /tmp/manifest-rel
-          gh release download "v${ver}" --repo "${{ github.repository }}" --pattern "$asset" --dir /tmp/manifest-rel
-          new_hash="$(tr -d ' \r\n' < "/tmp/manifest-rel/$asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
-          if [[ ! "$new_hash" =~ ^[a-f0-9]{64}$ ]]; then
-            echo "sidecar hash looks wrong: '$new_hash' — refusing to bump"; exit 1
+
+          tmp_dir=/tmp/manifest-rel
+          rm -rf "$tmp_dir"
+          mkdir -p "$tmp_dir"
+          standalone_asset="tagium-${ver}-win-x64.zip.sha256"
+          gh release download "v${ver}" --repo "${{ github.repository }}" \
+            --pattern "$standalone_asset" --dir "$tmp_dir"
+          standalone_hash="$(tr -d ' \r\n' < "$tmp_dir/$standalone_asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
+          if [[ ! "$standalone_hash" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "standalone sidecar hash looks wrong: '$standalone_hash' — refusing to bump" >&2
+            exit 1
           fi
-          python3 - "$ver" "$new_hash" "$include_cli" <<'PY'
-          import re, sys
-          from pathlib import Path
-          ver, new_hash = sys.argv[1], sys.argv[2]
-          include_cli = sys.argv[3].lower() == "true"
-          p = Path("bucket/tagium.json")
-          src = p.read_text()
 
-          m = re.search(r'"version":\s*"([^"]+)"', src)
-          assert m, "version field not found in bucket/tagium.json"
-          cur = m.group(1)
-          def key(s):
-              return tuple(int(x) for x in s.split("-", 1)[0].split("."))
-          if key(cur) > key(ver):
-              print(f"manifest already at {cur} (newer than {ver}); nothing to do")
-              raise SystemExit(0)
+          extra_args=()
+          if [[ "$include_fdd" == "true" ]]; then
+            fdd_asset="tagium-${ver}-win-x64-framework-dependent.zip.sha256"
+            gh release download "v${ver}" --repo "${{ github.repository }}" \
+              --pattern "$fdd_asset" --dir "$tmp_dir"
+            fdd_hash="$(tr -d ' \r\n' < "$tmp_dir/$fdd_asset" | awk '{print $1}' | tr 'A-F' 'a-f')"
+            if [[ ! "$fdd_hash" =~ ^[a-f0-9]{64}$ ]]; then
+              echo "framework-dependent sidecar hash looks wrong: '$fdd_hash' — refusing to bump" >&2
+              exit 1
+            fi
+            extra_args+=(--framework-dependent-hash "$fdd_hash")
+          fi
 
-          # Atomic, ver-coherent rewrite: version (only forward), live download url
-          # (digits-only match — the $version autoupdate templates stay untouched),
-          # literal hash. Never leave version/url/hash pointing at different releases.
-          if key(cur) < key(ver):
-              src = src[:m.start()] + f'"version": "{ver}"' + src[m.end():]
-              print(f"version bumped {cur} -> {ver}")
-          else:
-              print(f"version already at {cur}; repairing url/hash if needed")
-
-          u = re.search(r'releases/download/v\d+(?:\.\d+){2}/tagium-\d+(?:\.\d+){2}-win-x64\.zip', src)
-          assert u, "live download url not found in bucket/tagium.json"
-          if ver not in u.group(0):
-              src = src[:u.start()] + f"releases/download/v{ver}/tagium-{ver}-win-x64.zip" + src[u.end():]
-              print("url bumped to v" + ver)
-          else:
-              print("url already matches v" + ver)
-
-          h = re.search(r'"hash":\s*"([a-fA-F0-9]{64})"', src)
-          assert h, "literal hash not found — autoupdate/hash.url belongs in autoupdate, not architecture"
-          if h.group(1).lower() != new_hash:
-              src = src[:h.start(1)] + new_hash + src[h.end(1):]
-              print("hash bumped to published release's sidecar")
-          else:
-              print("hash already matches published sidecar")
-
-          assert f"releases/download/v{ver}/tagium-{ver}-win-x64.zip" in src, "url coherence check failed"
-          assert f'"hash": "{new_hash}"' in src, "hash coherence check failed"
-
-          # The GUI remains Tagium.exe and its Start Menu shortcut is unchanged. Only
-          # CLI-enabled archives opt into the `tagium` command-line shim.
-          if include_cli:
-              b = re.search(r'(?m)^([ \t]*)"bin":[ \t]*.*$', src)
-              assert b, "bin field not found in bucket/tagium.json"
-              desired_bin = r'"bin": [["cli\\tagium.exe", "tagium"]],'
-              if b.group(0).strip() != desired_bin:
-                  src = src[:b.start()] + b.group(1) + desired_bin + src[b.end():]
-                  print("Scoop shim 'tagium' now targets cli\\tagium.exe")
-              else:
-                  print("Scoop CLI shim already configured")
-              assert desired_bin in src, "CLI shim coherence check failed"
-          p.write_text(src)
-          PY
-          if git diff --quiet; then
+          python3 .github/scripts/update_scoop_manifests.py \
+            --version "$ver" \
+            --standalone-hash "$standalone_hash" \
+            --include-cli "$include_cli" \
+            "${extra_args[@]}"
+          git add bucket/
+          if git diff --cached --quiet; then
             echo "no changes"; exit 0
           fi
           branch="manifest-bump-v${ver}"
@@ -246,23 +212,21 @@ jobs:
 
           if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
             # A previous run may have pushed the manifest branch but failed to create
-            # its PR. Reuse it only when its manifest matches this run's generated file.
+            # its PR. Reuse it only when all generated Scoop manifests match this run.
             git fetch origin "refs/heads/$branch"
-            if ! git diff --quiet FETCH_HEAD -- bucket/tagium.json; then
+            if ! git diff --cached --quiet FETCH_HEAD -- bucket/; then
               echo "Existing $branch has different manifest content; refusing to open a stale PR" >&2
               exit 1
             fi
             echo "Reusing existing branch $branch"
           else
             git checkout -b "$branch"
-            git add bucket/tagium.json
-            git commit -m "chore(release): bump Scoop manifest to v${ver}"
+            git commit -m "chore(release): bump Scoop manifests to v${ver}"
             git push -u origin "$branch"
           fi
 
           # Do not mask errors here: branch protection or Actions-token settings may
           # prevent PR creation, and that must fail visibly instead of reporting success.
           gh pr create --base main --head "$branch" \
-            --title "chore(release): bump Scoop manifest to v${ver}" \
-            --body "Automated coherent bump of bucket/tagium.json (version, URL, hash, and CLI shim) for v${ver}. Merge this PR, then run scoop update."
-
+            --title "chore(release): bump Scoop manifests to v${ver}" \
+            --body "Automated coherent update of the Scoop manifests for v${ver} from the published release sidecars. Merge this PR, then run scoop update."

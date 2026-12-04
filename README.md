@@ -34,8 +34,9 @@
 ## 📋 Requirements
 
 - Windows 10/11 (x64)
-- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+- [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) for the GUI
+- [.NET 11 Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/11.0) only for the framework-dependent build; the standalone build includes the .NET runtime
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) only when building from source
 
 [ExifTool](https://exiftool.org/) is optional for reading and writing embedded metadata. [FFmpeg](https://ffmpeg.org/) is optional for video thumbnails. Without either tool, Tagium remains usable; videos receive placeholder thumbnails when FFmpeg is unavailable.
 
@@ -48,13 +49,17 @@ scoop bucket add tagium https://github.com/Vraxo/Tagium
 scoop install tagium
 ```
 
+`tagium` is the standalone package. After a release containing the framework-dependent build has been published and its manifest PR merged, you can also install `tagium-fdd` (requires the .NET 11 Runtime). The two packages use distinct CLI shims: `tagium` and `tagium-fdd`.
+
 **Or manually** — Tagium is distributed as a portable folder. No installer or administrator rights are required.
 
-1. Download the latest `tagium-<version>-win-x64.zip` from [GitHub Releases](https://github.com/Vraxo/Tagium/releases).
+1. Download the latest release from [GitHub Releases](https://github.com/Vraxo/Tagium/releases) and choose a ZIP:
+   - `tagium-<version>-win-x64.zip` — standalone; includes the .NET runtime and works without a separately installed .NET runtime.
+   - `tagium-<version>-win-x64-framework-dependent.zip` — smaller; requires the .NET 11 Runtime (x64).
 2. Extract it to a folder of your choice.
 3. Run `Tagium.exe`.
 
-The first launch may display a Windows SmartScreen warning because releases are unsigned. Select **More info → Run anyway** if you trust the download.
+Both builds include the CLI at `cli/tagium.exe`. The first launch may display a Windows SmartScreen warning because releases are unsigned. Select **More info → Run anyway** if you trust the download.
 
 ## 🛠️ Build from Source
 
@@ -71,7 +76,7 @@ On first launch, open **Settings → Library Folders** to add folders and start 
 
 Tagium includes a headless CLI that shares the desktop app's services and data directory. It supports scanning, integrity checks, backups, restore, catalog export, search, tags, aliases, ratings, and library roots.
 
-In CLI-enabled release archives, the GUI remains `Tagium.exe` and the CLI lives at `cli/tagium.exe`; Scoop exposes the CLI as `tagium` while the Start Menu shortcut continues to launch the GUI. Existing GUI-only archives do not contain the CLI.
+Both release variants keep the GUI at `Tagium.exe` and the CLI at `cli/tagium.exe`. Scoop exposes the standalone CLI as `tagium`; the optional framework-dependent package uses `tagium-fdd` so both variants can be installed without a shim-name collision. Older GUI-only archives do not contain the CLI.
 
 See the [CLI reference](docs/cli.md) for commands, arguments, JSON output, and automation guidance.
 
