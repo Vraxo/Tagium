@@ -37,6 +37,7 @@ public static class Program
                 cfg.AddExample("tag", "assign", "mountains", "D:\\photos\\landscapes\\sunrise.jpg");
                 cfg.AddExample("search", "tag:mountains");
                 cfg.AddExample("file", "D:\\photos\\landscapes\\sunrise.jpg", "--json");
+                cfg.AddExample("search", "tag:mountains", "--json");
 
                 cfg.AddCommand<ExportCommand>("export")
                     .WithDescription("Export the catalog as JSON or CSV.");
@@ -74,7 +75,18 @@ public static class Program
                         .WithDescription("Tag files (rewrites embedded keywords).");
                     tag.AddCommand<TagUnassignCommand>("unassign")
                         .WithDescription("Remove a tag from files.");
+                    tag.AddBranch("alias", alias =>
+                    {
+                        alias.AddCommand<AliasAddCommand>("add")
+                            .WithDescription("Alias a tag.");
+                        alias.AddCommand<AliasRemoveCommand>("remove")
+                            .WithDescription("Remove an alias from a tag.");
+                        alias.AddCommand<AliasListCommand>("list")
+                            .WithDescription("List a tag's aliases.");
+                    });
                 });
+                // Legacy top-level spelling, kept so existing scripts keep working.
+                // TagiumHelpProvider hides it from root help.
                 cfg.AddBranch("alias", alias =>
                 {
                     alias.AddCommand<AliasAddCommand>("add")

@@ -17,7 +17,7 @@ If this and `tagium --help` disagree, trust the binary; fix this file in the sam
 
 ## Contract
 
-- `--json`: every command except `export`. Pretty-printed camelCase stdout
+- `--json`: every command except `export`; add it to any command for machine output. Pretty-printed camelCase stdout
 - Abort paths print JSON too (`{"cancelled": true}`). Branch on exit code, never on output shape
 - Exit codes: `0` ok · `1` failure · `2` confirmation declined (incl. non-interactive without `--yes`) · negative = usage error
 - Non-interactive (stdin redirected or `CI=true`/`CI=1`): destructive commands need `--yes` — `purge-missing`, `restore`, `tag delete`, `root remove` — or the prompt blocks forever
@@ -47,10 +47,11 @@ All commands take `--json`, except `export` (output *is* the format).
   - `delete <tag> [--yes]` — asks first
   - `assign <tag> <file>…` — rewrites embedded keywords
   - `unassign <tag> <file>…`
-- `alias`
-  - `add <tag> <alias>`
-  - `remove <tag> <alias>`
-  - `list <tag>` — aliases match in search and `tag:` queries
+  - `alias`
+    - `add <tag> <alias>`
+    - `remove <tag> <alias>`
+    - `list <tag>` — aliases match in search and `tag:` queries
+  - Legacy top-level `alias …` still works (same subcommands) but is hidden from help; use `tag alias …`
 - `root`
   - `list` · `enable <root>` · `disable <root>`
   - `add <path>`
