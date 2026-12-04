@@ -71,6 +71,8 @@ On first launch, open **Settings → Library Folders** to add folders and start 
 
 Tagium includes a headless CLI that shares the desktop app's services and data directory. It supports scanning, integrity checks, backups, restore, catalog export, search, tags, aliases, ratings, and library roots.
 
+In CLI-enabled release archives, the GUI remains `Tagium.exe` and the CLI lives at `cli/tagium.exe`; Scoop exposes the CLI as `tagium` while the Start Menu shortcut continues to launch the GUI. Existing GUI-only archives do not contain the CLI.
+
 See the [CLI reference](docs/cli.md) for commands, arguments, JSON output, and automation guidance.
 
 ## 📚 Documentation

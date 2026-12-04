@@ -5,7 +5,10 @@ If this and `tagium --help` disagree, trust the binary; fix this file in the sam
 
 ## Invocation
 
-- `tagium.exe`; from source: `dotnet run --project Tagium.Cli -- <args>`
+- Scoop, in a CLI-enabled release: `tagium <args>` (shim to `cli/tagium.exe`)
+- Manual CLI-enabled archive: `cli/tagium.exe <args>`; the desktop GUI remains `Tagium.exe`
+- From source: `dotnet run --project Tagium.Cli -- <args>`
+- Older GUI-only release archives do not contain the CLI.
 - Data: `%LOCALAPPDATA%\Tagium`, shared with the desktop app (`library.db`, `cache.db`, `settings.json`, `tagium-cli.log`)
 - Safe with app running: reads, exports
 - App closed: writes (`scan`, `purge-missing`, `restore`, keyword rewrites)

@@ -11,7 +11,8 @@ name: Release
 # job, which bumps bucket/tagium.json and opens a tiny auto-bump PR (branch protection
 # on main blocks direct pushes). Merge that PR so `scoop update tagium` sees the release.
 # Manual re-run any time: Actions -> Release -> Run workflow, set `version` and tick
-# `manifest_only` (skips build/tag/release).
+# `manifest_only` (skips build/tag/release); also tick `manifest_cli` only if that
+# version's archive contains cli/tagium.exe.
 
 on:
   push:
@@ -24,6 +25,11 @@ on:
         type: string
       manifest_only:
         description: 'Only bump bucket/tagium.json for `version` (skip build/tag/release)'
+        required: false
+        type: boolean
+        default: false
+      manifest_cli:
+        description: 'Point the Scoop `tagium` shim at cli/tagium.exe (only if that release archive includes the CLI)'
         required: false
         type: boolean
         default: false
@@ -90,7 +96,14 @@ jobs:
             -o artifacts/publish
           if (-not (Test-Path artifacts/publish/Tagium.exe)) { throw "Publish did not produce Tagium.exe — refusing to package" }
           if (-not (Test-Path artifacts/publish/wwwroot/index.html)) { throw "Publish did not produce wwwroot/index.html — refusing to package a blank WebView app" }
-          Get-ChildItem artifacts/publish | Select-Object Name, Length | Format-Table
+
+          # Keep the CLI in its own directory: Windows treats Tagium.exe and tagium.exe
+          # as the same filename, and the Scoop shim must target the CLI, not the GUI.
+          dotnet publish Tagium.Cli -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:DebugType=embedded -p:Version=${{ steps.ver.outputs.version }} `
+            -o artifacts/publish/cli
+          if (-not (Test-Path artifacts/publish/cli/tagium.exe)) { throw "Publish did not produce cli/tagium.exe — refusing to package without the CLI" }
+          Get-ChildItem artifacts/publish -Recurse | Select-Object FullName, Length | Format-Table
 
       - name: Zip and checksum
         id: pack
@@ -130,7 +143,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - name: Bump bucket/tagium.json version and hash
+      - name: Bump bucket/tagium.json version, hash and CLI shim
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -138,8 +151,10 @@ jobs:
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "release" ]]; then
             ver="${{ github.event.release.tag_name }}"
+            include_cli=true
           else
             ver="${{ inputs.version }}"
+            include_cli="${{ inputs.manifest_cli }}"
           fi
           ver="${ver#v}"
           if [[ ! "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -152,10 +167,11 @@ jobs:
           if [[ ! "$new_hash" =~ ^[a-f0-9]{64}$ ]]; then
             echo "sidecar hash looks wrong: '$new_hash' — refusing to bump"; exit 1
           fi
-          python3 - "$ver" "$new_hash" <<'PY'
+          python3 - "$ver" "$new_hash" "$include_cli" <<'PY'
           import re, sys
           from pathlib import Path
           ver, new_hash = sys.argv[1], sys.argv[2]
+          include_cli = sys.argv[3].lower() == "true"
           p = Path("bucket/tagium.json")
           src = p.read_text()
 
@@ -195,6 +211,19 @@ jobs:
 
           assert f"releases/download/v{ver}/tagium-{ver}-win-x64.zip" in src, "url coherence check failed"
           assert f'"hash": "{new_hash}"' in src, "hash coherence check failed"
+
+          # The GUI remains Tagium.exe and its Start Menu shortcut is unchanged. Only
+          # CLI-enabled archives opt into the `tagium` command-line shim.
+          if include_cli:
+              b = re.search(r'(?m)^([ \t]*)"bin":[ \t]*.*$', src)
+              assert b, "bin field not found in bucket/tagium.json"
+              desired_bin = r'"bin": [["cli\\tagium.exe", "tagium"]],'
+              if b.group(0).strip() != desired_bin:
+                  src = src[:b.start()] + b.group(1) + desired_bin + src[b.end():]
+                  print("Scoop shim 'tagium' now targets cli\\tagium.exe")
+              else:
+                  print("Scoop CLI shim already configured")
+              assert desired_bin in src, "CLI shim coherence check failed"
           p.write_text(src)
           PY
           if git diff --quiet; then
@@ -209,6 +238,6 @@ jobs:
           git push --force-with-lease -u origin "$branch"
           gh pr create --base main --head "$branch" \
             --title "chore(release): bump Scoop manifest to v${ver}" \
-            --body "Automated bump of bucket/tagium.json (version + literal sha256) to the published v${ver} assets. Merge this to make v${ver} visible to \`scoop update\`." \
+            --body "Automated coherent bump of bucket/tagium.json (version + live URL + literal sha256, with the CLI alias for CLI-enabled assets) to the published v${ver} assets. Merge this to make v${ver} visible to \`scoop update\`." \
           || echo "PR for $branch already exists — branch is pushed; open the PR manually if needed"
 
