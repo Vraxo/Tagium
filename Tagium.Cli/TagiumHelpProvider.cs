@@ -19,10 +19,17 @@ public sealed class TagiumHelpProvider : HelpProvider
     private static readonly IReadOnlyDictionary<string, string> BranchDescriptions =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["tag"] = "Manage tags: list, create, edit, rename, delete, assign, unassign.",
+            ["tag"] = "Manage tags: list, create, edit, rename, delete, assign, unassign, and alias.",
             ["alias"] = "Manage tag aliases (aliases match in search and tag: queries).",
             ["root"] = "Manage library roots: list, add, remove, enable, disable.",
         };
+
+    /// <summary>
+    /// Top-level spellings that still work but are documented only under their new home
+    /// (for example, <c>alias</c> is now <c>tag alias</c>).
+    /// </summary>
+    private static readonly IReadOnlySet<string> LegacyRootCommands =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "alias" };
 
     public TagiumHelpProvider(ICommandAppSettings settings)
         : base(settings)
@@ -51,6 +58,7 @@ public sealed class TagiumHelpProvider : HelpProvider
         List<ICommandInfo> commands =
             (isDefaultCommand ? model.Commands : commandContainer.Commands)
                 .Where(child => !child.IsHidden)
+                .Where(child => command is not null || !LegacyRootCommands.Contains(child.Name))
                 .ToList();
         if (commands.Count == 0)
         {
