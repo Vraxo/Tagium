@@ -18,6 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test Scoop release-manifest updater
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
@@ -62,3 +65,44 @@ jobs:
             test-output.txt
             TestResults/
           retention-days: 7
+
+  verify-release-variants:
+    name: Verify Windows release variants
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Publish both release variants
+        shell: pwsh
+        run: |
+          & "./.github/scripts/publish-variants.ps1" `
+            -Version "2026.12.4" `
+            -OutputDirectory "artifacts/ci-publish"
+
+      - name: Package variants and verify SHA-256 sidecars
+        shell: pwsh
+        run: |
+          & "./.github/scripts/package-variants.ps1" `
+            -Version "2026.12.4" `
+            -PublishDirectory "artifacts/ci-publish" `
+            -ArtifactDirectory "artifacts/ci-release"
+
+          foreach ($archiveName in @(
+            "tagium-2026.12.4-win-x64.zip",
+            "tagium-2026.12.4-win-x64-framework-dependent.zip"
+          )) {
+            $archivePath = Join-Path "artifacts/ci-release" $archiveName
+            $sidecarPath = Join-Path "artifacts/ci-release" "${archiveName}.sha256"
+            $expectedHash = (Get-Content -Raw $sidecarPath).Trim()
+            $actualHash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($expectedHash -ne $actualHash) {
+              throw "Checksum sidecar did not match $archiveName"
+            }
+          }
