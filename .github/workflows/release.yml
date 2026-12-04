@@ -34,7 +34,9 @@ on:
         type: boolean
         default: false
   release:
-    types: [published, released]
+    # Publishing a draft emits `published`; do not also listen to `released`,
+    # which starts a second bump run for the same release.
+    types: [published]
 
 permissions:
   contents: write
@@ -136,6 +138,9 @@ jobs:
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.manifest_only)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: scoop-manifest-${{ github.event.release.tag_name || format('v{0}', inputs.version) || github.run_id }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pull-requests: write
@@ -232,12 +237,32 @@ jobs:
           branch="manifest-bump-v${ver}"
           git config user.name "tagium-release-bot"
           git config user.email "41898282+tagium-release-bot@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add bucket/tagium.json
-          git commit -m "chore(release): bump Scoop manifest to v${ver}"
-          git push --force-with-lease -u origin "$branch"
+
+          open_pr_count="$(gh pr list --state open --base main --head "$branch" --json number --jq 'length')"
+          if [[ "$open_pr_count" != "0" ]]; then
+            echo "PR for $branch is already open"
+            exit 0
+          fi
+
+          if git ls-remote --exit-code --heads origin "refs/heads/$branch" >/dev/null; then
+            # A previous run may have pushed the manifest branch but failed to create
+            # its PR. Reuse it only when its manifest matches this run's generated file.
+            git fetch origin "refs/heads/$branch"
+            if ! git diff --quiet FETCH_HEAD -- bucket/tagium.json; then
+              echo "Existing $branch has different manifest content; refusing to open a stale PR" >&2
+              exit 1
+            fi
+            echo "Reusing existing branch $branch"
+          else
+            git checkout -b "$branch"
+            git add bucket/tagium.json
+            git commit -m "chore(release): bump Scoop manifest to v${ver}"
+            git push -u origin "$branch"
+          fi
+
+          # Do not mask errors here: branch protection or Actions-token settings may
+          # prevent PR creation, and that must fail visibly instead of reporting success.
           gh pr create --base main --head "$branch" \
             --title "chore(release): bump Scoop manifest to v${ver}" \
-            --body "Automated coherent bump of bucket/tagium.json (version + live URL + literal sha256, with the CLI alias for CLI-enabled assets) to the published v${ver} assets. Merge this to make v${ver} visible to \`scoop update\`." \
-          || echo "PR for $branch already exists — branch is pushed; open the PR manually if needed"
+            --body "Automated coherent bump of bucket/tagium.json (version, URL, hash, and CLI shim) for v${ver}. Merge this PR, then run scoop update."
 
