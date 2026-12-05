@@ -128,7 +128,7 @@ public sealed class ThumbnailsCommand : AsyncCommand<ThumbnailsCommand.Thumbnail
 
         if (failures > 0)
         {
-            AnsiConsole.MarkupLine($"[yellow]Generated {processed - failures} thumbnail(s); {failures} failed.[/] See tagium-cli.log for details.");
+            AnsiConsole.MarkupLine($"[yellow]Generated {processed - failures} thumbnail(s); {failures} failed.[/] See the tagium-cli log in the logs folder for details.");
             return 1;
         }
 
