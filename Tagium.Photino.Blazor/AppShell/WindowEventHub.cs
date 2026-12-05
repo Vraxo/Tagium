@@ -16,5 +16,10 @@ public static class WindowEventHub
     /// <summary>Raised after the Settings window saved a change the main window renders from.</summary>
     public static event Action? SettingsSaved;
 
-    public static void NotifySettingsSaved() => SettingsSaved?.Invoke();
+    public static void NotifySettingsSaved()
+    {
+        int listeners = SettingsSaved?.GetInvocationList().Length ?? 0;
+        Serilog.Log.Information("Notifying {Listeners} window listener(s) that settings were saved.", listeners);
+        SettingsSaved?.Invoke();
+    }
 }

@@ -47,6 +47,8 @@ public class Program
         try
         {
             Log.Information("Starting Tagium Application...");
+            Log.Information("Tagium version {Version} running from {ExePath}",
+                typeof(Program).Assembly.GetName().Version, Environment.ProcessPath);
 
             if (OperatingSystem.IsWindows()
                 && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621))

@@ -184,6 +184,7 @@ public partial class SettingsModal : IDisposable
     private static void UpdateAndNotify(Action save)
     {
         save();
+        Serilog.Log.Information("Settings window saved a change.");
         WindowEventHub.NotifySettingsSaved();
     }
 
