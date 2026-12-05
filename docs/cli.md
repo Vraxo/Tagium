@@ -5,9 +5,10 @@ If this and `tagium --help` disagree, trust the binary; fix this file in the sam
 
 ## Invocation
 
-- Scoop standalone package: `tagium <args>` (shim to `cli/tagium.exe`)
+- Scoop standalone package: `tagium <args>` (shim to `tagium-cli.exe`)
 - Scoop framework-dependent package: `tagium-fdd <args>` (same CLI, requires the .NET 11 Runtime)
-- Manual release archive: `cli/tagium.exe <args>`; the desktop GUI remains `Tagium.exe`
+- Manual release archive: `tagium-cli.exe <args>` from the folder containing `Tagium.exe`
+- Releases through 2026.12.4 put the CLI at `cli\tagium.exe` instead; check the archive you have
 - From source: `dotnet run --project Tagium.Cli -- <args>`
 - Older GUI-only release archives do not contain the CLI.
 - Data: `%LOCALAPPDATA%\Tagium`, shared with the desktop app (`library.db`, `cache.db`, `settings.json`, `tagium-cli.log`)

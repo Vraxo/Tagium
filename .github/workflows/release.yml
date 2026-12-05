@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       manifest_cli:
-        description: 'Point the standalone Scoop `tagium` shim at cli/tagium.exe (only if that archive includes the CLI)'
+        description: 'Point the standalone Scoop `tagium` shim at tagium-cli.exe (only if that archive includes the CLI)'
         required: false
         type: boolean
         default: false

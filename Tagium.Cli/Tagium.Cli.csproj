@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
-		<AssemblyName>tagium</AssemblyName>
+		<AssemblyName>tagium-cli</AssemblyName>
 		<RootNamespace>Tagium.Cli</RootNamespace>
 	</PropertyGroup>
 
@@ -19,5 +19,12 @@
 		<PackageReference Include="Spectre.Console" Version="0.57.2" />
 		<PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
 	</ItemGroup>
+
+	<!-- Debug symbols are large and not needed at runtime; keep them out of published output. -->
+	<Target Name="ExcludeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+		<ItemGroup>
+			<ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+		</ItemGroup>
+	</Target>
 
 </Project>

@@ -29,19 +29,20 @@ function Invoke-TagiumPublish {
 $standalone = Join-Path $OutputDirectory "self-contained"
 $frameworkDependent = Join-Path $OutputDirectory "framework-dependent"
 
-# Keep the CLI in its own directory: Windows treats Tagium.exe and tagium.exe as
-# the same filename, and Scoop's standalone shim must point to the CLI executable.
+# Publish the GUI and CLI into the same folder. The CLI assembly is named tagium-cli, so
+# its executable and deps.json do not collide with Tagium.exe on case-insensitive Windows,
+# and shared native libraries are stored once.
 Invoke-TagiumPublish -Project "Tagium.Photino.Blazor" -SelfContained $true -OutputPath $standalone
-Invoke-TagiumPublish -Project "Tagium.Cli" -SelfContained $true -OutputPath (Join-Path $standalone "cli")
+Invoke-TagiumPublish -Project "Tagium.Cli" -SelfContained $true -OutputPath $standalone
 Invoke-TagiumPublish -Project "Tagium.Photino.Blazor" -SelfContained $false -OutputPath $frameworkDependent
-Invoke-TagiumPublish -Project "Tagium.Cli" -SelfContained $false -OutputPath (Join-Path $frameworkDependent "cli")
+Invoke-TagiumPublish -Project "Tagium.Cli" -SelfContained $false -OutputPath $frameworkDependent
 
 $variants = @(
     [pscustomobject]@{ Name = "Self-contained"; Path = $standalone },
     [pscustomobject]@{ Name = "Framework-dependent"; Path = $frameworkDependent }
 )
 foreach ($variant in $variants) {
-    foreach ($requiredPath in @("Tagium.exe", "wwwroot/index.html", "cli/tagium.exe")) {
+    foreach ($requiredPath in @("Tagium.exe", "wwwroot/index.html", "tagium-cli.exe")) {
         $path = Join-Path $variant.Path $requiredPath
         if (-not (Test-Path $path)) {
             throw "$($variant.Name) publish did not produce $requiredPath"
