@@ -35,4 +35,11 @@
 		</Content>
 	</ItemGroup>
 
+	<!-- Debug symbols are large and not needed at runtime; keep them out of published output. -->
+	<Target Name="ExcludeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+		<ItemGroup>
+			<ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+		</ItemGroup>
+	</Target>
+
 </Project>

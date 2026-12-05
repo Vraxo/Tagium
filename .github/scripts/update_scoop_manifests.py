@@ -89,7 +89,7 @@ def update_standalone_manifest(
         bin_match = re.search(r"(?m)^([ \t]*)\"bin\":[ \t]*.*$", src)
         if not bin_match:
             raise ValueError(f"bin field not found in {path}")
-        desired_bin = r'"bin": [["cli\\tagium.exe", "tagium"]],'
+        desired_bin = r'"bin": [["tagium-cli.exe", "tagium"]],'
         if bin_match.group(0).strip() != desired_bin:
             src = (
                 src[: bin_match.start()]
@@ -98,7 +98,7 @@ def update_standalone_manifest(
                 + src[bin_match.end() :]
             )
             changed = True
-            print("Scoop shim 'tagium' now targets cli\\tagium.exe")
+            print("Scoop shim 'tagium' now targets tagium-cli.exe")
         else:
             print("standalone CLI shim already configured")
 
@@ -110,7 +110,7 @@ def update_standalone_manifest(
         raise ValueError("standalone URL coherence check failed")
     if archive_hash.lower() != sha256:
         raise ValueError("standalone hash coherence check failed")
-    if include_cli and manifest.get("bin") != [[r"cli\tagium.exe", "tagium"]]:
+    if include_cli and manifest.get("bin") != [[r"tagium-cli.exe", "tagium"]]:
         raise ValueError("standalone CLI shim coherence check failed")
 
     if changed:
@@ -152,7 +152,7 @@ def make_framework_dependent_manifest(
             "hash": sha256,
         }
     )
-    manifest["bin"] = [[r"cli\tagium.exe", "tagium-fdd"]]
+    manifest["bin"] = [[r"tagium-cli.exe", "tagium-fdd"]]
     manifest["shortcuts"] = [["Tagium.exe", "Tagium (Framework Dependent)"]]
     manifest["notes"] = (
         "Requires the .NET 11 runtime (x64) and WebView2 Runtime for the GUI. "
@@ -176,7 +176,7 @@ def make_framework_dependent_manifest(
         raise ValueError("framework-dependent URL coherence check failed")
     if manifest["architecture"]["64bit"]["hash"].lower() != sha256:
         raise ValueError("framework-dependent hash coherence check failed")
-    if manifest["bin"] != [[r"cli\tagium.exe", "tagium-fdd"]]:
+    if manifest["bin"] != [[r"tagium-cli.exe", "tagium-fdd"]]:
         raise ValueError("framework-dependent CLI shim coherence check failed")
 
     rendered = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"

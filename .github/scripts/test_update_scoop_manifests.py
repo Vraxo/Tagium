@@ -67,7 +67,7 @@ class UpdateScoopManifestsTests(unittest.TestCase):
             "tagium-2026.12.5-win-x64.zip",
         )
         self.assertEqual(standalone["architecture"]["64bit"]["hash"], self.standalone_hash)
-        self.assertEqual(standalone["bin"], [[r"cli\tagium.exe", "tagium"]])
+        self.assertEqual(standalone["bin"], [[r"tagium-cli.exe", "tagium"]])
         self.assertIn("tagium-$version-win-x64.zip", standalone["autoupdate"]["url"])
 
         framework_dependent = json.loads(
@@ -83,7 +83,7 @@ class UpdateScoopManifestsTests(unittest.TestCase):
             framework_dependent["architecture"]["64bit"]["hash"],
             self.framework_dependent_hash,
         )
-        self.assertEqual(framework_dependent["bin"], [[r"cli\tagium.exe", "tagium-fdd"]])
+        self.assertEqual(framework_dependent["bin"], [[r"tagium-cli.exe", "tagium-fdd"]])
         self.assertEqual(
             framework_dependent["shortcuts"],
             [["Tagium.exe", "Tagium (Framework Dependent)"],],

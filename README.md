@@ -59,7 +59,7 @@ scoop install tagium
 2. Extract it to a folder of your choice.
 3. Run `Tagium.exe`.
 
-Both builds include the CLI at `cli/tagium.exe`. The first launch may display a Windows SmartScreen warning because releases are unsigned. Select **More info → Run anyway** if you trust the download.
+Both builds include the CLI as `tagium-cli.exe`, next to `Tagium.exe`. Releases through 2026.12.4 put it at `cli/tagium.exe`. The first launch may display a Windows SmartScreen warning because releases are unsigned. Select **More info → Run anyway** if you trust the download.
 
 ## 🛠️ Build from Source
 
@@ -76,7 +76,7 @@ On first launch, open **Settings → Library Folders** to add folders and start 
 
 Tagium includes a headless CLI that shares the desktop app's services and data directory. It supports scanning, integrity checks, backups, restore, catalog export, search, tags, aliases, ratings, and library roots.
 
-Both release variants keep the GUI at `Tagium.exe` and the CLI at `cli/tagium.exe`. Scoop exposes the standalone CLI as `tagium`; the optional framework-dependent package uses `tagium-fdd` so both variants can be installed without a shim-name collision. Older GUI-only archives do not contain the CLI.
+Both release variants keep the GUI at `Tagium.exe` and the CLI at `tagium-cli.exe`, in the same folder. Scoop exposes the standalone CLI as `tagium`; the optional framework-dependent package uses `tagium-fdd` so both variants can be installed without a shim-name collision. Older GUI-only archives do not contain the CLI.
 
 See the [CLI reference](docs/cli.md) for commands, arguments, JSON output, and automation guidance.
 
