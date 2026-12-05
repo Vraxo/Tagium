@@ -71,12 +71,17 @@ public partial class TagSidebar : IDisposable
         ContextMenu.ShowTag(tag.Id, tag.Name, e.ClientX, e.ClientY, isKeyboardInvocation: false);
     }
 
+    // Settings are saved from another window, so this can run on that window's thread.
+    // Marshal to this window's dispatcher: a direct StateHasChanged here throws, and the
+    // exception stops the save notice from reaching the other windows.
+    private void OnSettingsChanged() => _ = InvokeAsync(StateHasChanged);
+
     protected override void OnInitialized()
     {
         RefreshData();
         NavigationState.OnChange += RefreshOnStateChanged;
         Library.LibraryChanged += RefreshData;
-        Settings.SettingsChanged += StateHasChanged;
+        Settings.SettingsChanged += OnSettingsChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -151,6 +156,6 @@ public partial class TagSidebar : IDisposable
     {
         NavigationState.OnChange -= RefreshOnStateChanged;
         Library.LibraryChanged -= RefreshData;
-        Settings.SettingsChanged -= StateHasChanged;
+        Settings.SettingsChanged -= OnSettingsChanged;
     }
 }
