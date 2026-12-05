@@ -282,8 +282,9 @@ public partial class MainLayout : IDisposable
     {
         _ = InvokeAsync(async () =>
         {
+            Logger.LogInformation("Settings saved in another window; reloading and re-applying appearance.");
             SettingsManager.Reload();
-            await ApplyAppearanceAsync();
+            await ApplyAppearanceSafelyAsync();
             StateHasChanged();
         });
     }
@@ -373,10 +374,24 @@ public partial class MainLayout : IDisposable
     {
         if (!_appearanceInitialized)
         {
+            Logger.LogWarning("Appearance changed before the main window finished starting; live update skipped.");
             return;
         }
 
-        _ = InvokeAsync(ApplyAppearanceAsync);
+        Logger.LogInformation("Appearance changed; re-applying to the main window.");
+        _ = InvokeAsync(ApplyAppearanceSafelyAsync);
+    }
+
+    private async Task ApplyAppearanceSafelyAsync()
+    {
+        try
+        {
+            await ApplyAppearanceAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to apply appearance settings to the main window.");
+        }
     }
 
     private async Task ApplyAppearanceAsync()
