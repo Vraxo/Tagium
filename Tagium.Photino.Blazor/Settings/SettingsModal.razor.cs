@@ -245,7 +245,7 @@ public partial class SettingsModal : IDisposable
 
     private void UpdateEmojiSet(EmojiSet set)
     {
-        UpdateAndNotify(() => Settings.Update(s => s.EmojiPreference = set));
+        UpdateAndNotify(() => Settings.Update(s => s.EmojiPreference = set), notifyAppearance: true);
     }
 
     private void OnThemeChanged(ChangeEventArgs e)

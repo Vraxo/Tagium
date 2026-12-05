@@ -40,8 +40,11 @@ window.tagGraph = (() => {
     }
 
     function makeNodeEmoji(node) {
+        const apple = document.documentElement.dataset.emojiSet === 'apple';
         const emoji = new PIXI.Text(node.emoji ?? '', {
-            fontFamily: 'Segoe UI Emoji, Apple Color Emoji, sans-serif',
+            fontFamily: apple
+                ? "'Apple Emoji', 'Segoe UI Emoji', sans-serif"
+                : 'Segoe UI Emoji, Apple Color Emoji, sans-serif',
             fontSize: 32,
             fill: 0xffffff
         });
