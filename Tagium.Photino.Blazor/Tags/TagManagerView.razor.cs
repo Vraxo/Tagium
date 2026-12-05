@@ -70,11 +70,16 @@ public partial class TagManagerView
 
     private int FilteredTagCount => FilteredTags.Count();
 
+    // Settings are saved from another window, so this can run on that window's thread.
+    // Marshal to this window's dispatcher: a direct StateHasChanged here throws, and the
+    // exception stops the save notice from reaching the other windows.
+    private void OnSettingsChanged() => _ = InvokeAsync(StateHasChanged);
+
     protected override void OnInitialized()
     {
         RefreshTags();
         Library.LibraryChanged += RefreshTags;
-        Settings.SettingsChanged += StateHasChanged;
+        Settings.SettingsChanged += OnSettingsChanged;
     }
 
     private void RefreshTags()
@@ -318,6 +323,6 @@ public partial class TagManagerView
     {
         _isDisposed = true;
         Library.LibraryChanged -= RefreshTags;
-        Settings.SettingsChanged -= StateHasChanged;
+        Settings.SettingsChanged -= OnSettingsChanged;
     }
 }
