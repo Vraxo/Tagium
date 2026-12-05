@@ -14,7 +14,8 @@ public static class Program
         string baseDirectory = AppDataHelper.GetBaseDirectory();
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Warning()
-            .WriteTo.File(Path.Combine(baseDirectory, "tagium-cli.log"),
+            // Serilog inserts the day between the name and the extension: tagium-cli-20261205.log
+            .WriteTo.File(Path.Combine(baseDirectory, "logs", "tagium-cli-.log"),
                 rollingInterval: RollingInterval.Day,
                 retainedFileCountLimit: 7)
             .CreateLogger();

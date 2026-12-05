@@ -11,10 +11,10 @@ If this and `tagium --help` disagree, trust the binary; fix this file in the sam
 - Releases through 2026.12.4 put the CLI at `cli\tagium.exe` instead; check the archive you have
 - From source: `dotnet run --project Tagium.Cli -- <args>`
 - Older GUI-only release archives do not contain the CLI.
-- Data: `%LOCALAPPDATA%\Tagium`, shared with the desktop app (`library.db`, `cache.db`, `settings.json`, `tagium-cli.log`)
+- Data: `%LOCALAPPDATA%\Tagium`, shared with the desktop app (`library.db`, `cache.db`, `settings.json`)
 - Safe with app running: reads, exports
 - App closed: writes (`scan`, `purge-missing`, `restore`, keyword rewrites)
-- Log: `tagium-cli.log` in the data dir (daily rolling, 7 files)
+- Log: `logs\tagium-cli-YYYYMMDD.log` in the data dir (daily rolling, 7 files)
 
 ## Contract
 

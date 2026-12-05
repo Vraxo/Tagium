@@ -254,7 +254,8 @@ public class Program
     private static void InitializeLogger()
     {
         string baseDir = AppDataHelper.GetBaseDirectory();
-        string logPath = Path.Combine(baseDir, "app.log");
+        // Serilog inserts the day between the name and the extension: tagium-gui-20261205.log
+        string logPath = Path.Combine(baseDir, "logs", "tagium-gui-.log");
 
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Debug()
