@@ -15,6 +15,7 @@
 @code {
     protected override void OnInitialized()
     {
+        Serilog.Log.Information("Settings window component initialized.");
         Appearance.AppearanceChanged += OnAppearanceChanged;
 
         if (Program.UsesNativeMica)
@@ -30,6 +31,7 @@
             return;
         }
 
+        Serilog.Log.Information("Settings window rendered for the first time.");
         await ThemeService.InitializeAsync(JS);
         await ApplyAppearanceAsync();
     }
