@@ -138,6 +138,11 @@ public class Program
             }
 
             SettingsWindowNative = settingsWindow.Window;
+            // Reset the open flag from the native window's closed event. The Blazor component's
+            // Dispose is not guaranteed to run when the window closes; if it does not, the
+            // Settings button does nothing until the app restarts.
+            PhotinoWindow nativeSettingsWindow = settingsWindow.Window;
+            _ = nativeSettingsWindow.RegisterClosedHandler((_, _) => OnSettingsWindowClosed(nativeSettingsWindow));
             settingsWindow.Show();
         }
         catch
@@ -249,6 +254,17 @@ public class Program
     {
         SettingsWindowNative = null;
         _settingsWindowOpen = false;
+    }
+
+    private static void OnSettingsWindowClosed(PhotinoWindow window)
+    {
+        // Ignore a late close for a window that has already been replaced.
+        if (SettingsWindowNative != window)
+        {
+            return;
+        }
+
+        SettingsWindowClosed();
     }
 
     private static void InitializeLogger()
