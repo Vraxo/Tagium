@@ -72,6 +72,11 @@
     src: url('../fonts/AppleColorEmoji.ttf');
 }
 
+:root[data-emoji-set="apple"] .tag-emoji,
+:root[data-emoji-set="apple"] .pill-emoji {
+    font-family: 'Apple Emoji', 'Segoe UI Emoji', sans-serif;
+}
+
 body {
     font-family: 'Segoe UI', 'Segoe UI Emoji', sans-serif;
     background-color: var(--bg-color);

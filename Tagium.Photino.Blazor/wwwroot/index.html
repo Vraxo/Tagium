@@ -90,6 +90,14 @@
                     delete document.documentElement.dataset.windowsAccent;
                 }
             },
+            applyEmojiSet: function (set) {
+                const apple = set === 'Apple';
+                document.documentElement.dataset.emojiSet = apple ? 'apple' : 'system';
+                if (apple) {
+                    // Start loading the bundled font now so the canvas graph and CSS can use it.
+                    document.fonts.load("32px 'Apple Emoji'").catch(() => {});
+                }
+            },
             applyNativeMica: function (enabled) {
                 document.documentElement.dataset.nativeMica = enabled ? 'true' : 'false';
             },
