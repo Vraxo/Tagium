@@ -1,16 +1,16 @@
 {
-  "version": "2026.12.4",
+  "version": "2026.12.5",
   "description": "Desktop media library and file tagger for Windows (PhotinoX.Blazor + SQLite): scan folders, tag media with colored tags and emoji, search with a query DSL, sync keywords back to files. (framework-dependent; requires .NET 11 runtime)",
   "homepage": "https://github.com/Vraxo/Tagium",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Vraxo/Tagium/releases/download/v2026.12.4/tagium-2026.12.4-win-x64-framework-dependent.zip",
-      "hash": "e149c518c5ae520b07d9fc00aadfe6e5aa83c59faa9696af2fde7b14924fff88"
+      "url": "https://github.com/Vraxo/Tagium/releases/download/v2026.12.5/tagium-2026.12.5-win-x64-framework-dependent.zip",
+      "hash": "adeddab84bae55fb45883e7aec46b60895b8a70816a86fd21c02b0fd105584c6"
     }
   },
   "bin": [
     [
-      "cli\\tagium.exe",
+      "tagium-cli.exe",
       "tagium-fdd"
     ]
   ],
