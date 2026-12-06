@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Tagium.Core.Library;
+using Tagium.Core.Settings;
 using Tagium.Core.Tags;
 using Tagium.Photino.Blazor;
 
@@ -8,10 +9,13 @@ namespace Tagium.Photino.Blazor.Tags;
 
 public partial class TagGraphView
 {
+    [Inject] private SettingsManager Settings { get; set; } = default!;
+
     private TagGraphData _data = new([], []);
     private ElementReference _canvas;
     private DotNetObjectReference<TagGraphView>? _objectReference;
     private bool _isLoading = true;
+    private bool _showEmojis = true;
     private bool _graphDirty = true;
     private bool _settingsDirty;
     private bool _disposed;
@@ -30,8 +34,22 @@ public partial class TagGraphView
 
     protected override void OnInitialized()
     {
+        _showEmojis = Settings.Current.ShowEmojis;
         Library.LibraryChanged += OnLibraryChanged;
+        Settings.SettingsChanged += OnSettingsChanged;
         _ = LoadGraphAsync();
+    }
+
+    private void OnSettingsChanged()
+    {
+        if (_showEmojis == Settings.Current.ShowEmojis)
+        {
+            return;
+        }
+
+        _showEmojis = Settings.Current.ShowEmojis;
+        _graphDirty = true;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void OnLibraryChanged()
@@ -110,7 +128,7 @@ public partial class TagGraphView
                 id = tag.Id.ToString(),
                 name = tag.Name,
                 color = tag.ColorHex,
-                emoji = tag.Emoji,
+                emoji = _showEmojis ? tag.Emoji : null,
                 fileCount = tag.FileCount
             }),
             edges = _data.Edges.Select(edge => new
@@ -139,6 +157,7 @@ public partial class TagGraphView
     {
         _disposed = true;
         Library.LibraryChanged -= OnLibraryChanged;
+        Settings.SettingsChanged -= OnSettingsChanged;
         try
         {
             await JS.InvokeVoidAsync("tagGraph.destroy", _canvas);

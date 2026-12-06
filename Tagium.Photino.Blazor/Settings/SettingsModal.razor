@@ -226,6 +226,27 @@
                 <hr />
 
                 <div class="appearance-section">
+                    <h5>Tag Emojis</h5>
+                    <p class="section-hint">Hiding emoji shows each tag's color circle in its place. The emoji are kept.</p>
+                    <div class="radio-group">
+                        <label>
+                            <input type="radio" name="showEmojis"
+                                   checked="@Settings.Current.ShowEmojis"
+                                   @onchange="@(() => UpdateShowEmojis(true))" />
+                            Show emoji
+                        </label>
+                        <label>
+                            <input type="radio" name="showEmojis"
+                                   checked="@(!Settings.Current.ShowEmojis)"
+                                   @onchange="@(() => UpdateShowEmojis(false))" />
+                            Hide emoji (color circles only)
+                        </label>
+                    </div>
+                </div>
+
+                <hr />
+
+                <div class="appearance-section">
                     <h5>Emoji Set Preference</h5>
                     <p class="section-hint">Tag emoji update immediately; the tag graph picks up the change after a restart.</p>
                     <div class="radio-group">

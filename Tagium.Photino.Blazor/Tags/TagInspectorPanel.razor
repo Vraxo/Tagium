@@ -10,7 +10,14 @@
                 <span class="tag-pill" style="--tag-color: @tag.ColorHex; --tag-on-color: @TagColorContrast.GetTextColor(tag.ColorHex)">
                     @if (!string.IsNullOrEmpty(tag.Emoji))
                     {
-                        <span class="pill-emoji">@tag.Emoji</span>
+                        @if (Settings.Current.ShowEmojis)
+                        {
+                            <span class="pill-emoji">@tag.Emoji</span>
+                        }
+                        else
+                        {
+                            <span class="pill-color"></span>
+                        }
                     }
                     <button class="pill-text"
                             type="button"
@@ -44,7 +51,14 @@
                               title="@GetPartialTagDescription(assignment)">
                             @if (!string.IsNullOrEmpty(assignment.Tag.Emoji))
                             {
-                                <span class="pill-emoji">@assignment.Tag.Emoji</span>
+                                @if (Settings.Current.ShowEmojis)
+                                {
+                                    <span class="pill-emoji">@assignment.Tag.Emoji</span>
+                                }
+                                else
+                                {
+                                    <span class="pill-color"></span>
+                                }
                             }
                             <button class="pill-text"
                                     type="button"

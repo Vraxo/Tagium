@@ -21,6 +21,7 @@ public class Settings
 
     public TagDisplayMode TagDisplay { get; set; } = TagDisplayMode.ColorCircle;
     public EmojiSet EmojiPreference { get; set; } = EmojiSet.SystemDefault;
+    public bool ShowEmojis { get; set; } = true;
     public InterfaceStyle InterfaceStyle { get; set; } = Tagium.Core.Settings.InterfaceStyle.Classic;
 
     // Reads legacy settings files written before InterfaceStyle was introduced.
@@ -77,6 +78,7 @@ public class Settings
         FileScrollMode = other.FileScrollMode;
         TagDisplay = other.TagDisplay;
         EmojiPreference = other.EmojiPreference;
+        ShowEmojis = other.ShowEmojis;
         InterfaceStyle = other.InterfaceStyle;
         CornerStyle = other.CornerStyle;
         Density = other.Density;
