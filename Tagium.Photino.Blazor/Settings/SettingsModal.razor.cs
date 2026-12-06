@@ -244,6 +244,11 @@ public partial class SettingsModal : IDisposable
         };
     }
 
+    private void UpdateShowEmojis(bool show)
+    {
+        UpdateAndNotify(() => Settings.Update(s => s.ShowEmojis = show));
+    }
+
     private void UpdateEmojiSet(EmojiSet set)
     {
         UpdateAndNotify(() => Settings.Update(s => s.EmojiPreference = set), notifyAppearance: true);

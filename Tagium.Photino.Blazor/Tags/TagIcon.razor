@@ -1,9 +1,11 @@
 @namespace Tagium.Photino.Blazor.Tags
+@using Tagium.Core.Settings
+@inject SettingsManager Settings
 
 @if (ShowIcon)
 {
     <span class="tag-icon-slot" aria-hidden="true">
-        @if (!string.IsNullOrWhiteSpace(Tag.Emoji))
+        @if (Settings.Current.ShowEmojis && !string.IsNullOrWhiteSpace(Tag.Emoji))
         {
             <span class="tag-emoji">@Tag.Emoji</span>
         }
