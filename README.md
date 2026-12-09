@@ -1,7 +1,7 @@
 # Tagium
 
 <p align="center">
-  <img src="assets/tagium-banner.svg" alt="Tagium — Organize the details" width="100%">
+  <img src="assets/tagium-banner.svg" alt="Tagium" width="100%">
 </p>
 
 <p align="center">
