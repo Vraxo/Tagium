@@ -32,10 +32,10 @@ $frameworkDependent = Join-Path $OutputDirectory "framework-dependent"
 # Publish the GUI and CLI into the same folder. The CLI assembly is named tagium-cli, so
 # its executable and deps.json do not collide with Tagium.exe on case-insensitive Windows,
 # and shared native libraries are stored once.
-Invoke-TagiumPublish -Project "Tagium.Photino.Blazor" -SelfContained $true -OutputPath $standalone
-Invoke-TagiumPublish -Project "Tagium.Cli" -SelfContained $true -OutputPath $standalone
-Invoke-TagiumPublish -Project "Tagium.Photino.Blazor" -SelfContained $false -OutputPath $frameworkDependent
-Invoke-TagiumPublish -Project "Tagium.Cli" -SelfContained $false -OutputPath $frameworkDependent
+Invoke-TagiumPublish -Project "src/Tagium.Photino.Blazor" -SelfContained $true -OutputPath $standalone
+Invoke-TagiumPublish -Project "src/Tagium.Cli" -SelfContained $true -OutputPath $standalone
+Invoke-TagiumPublish -Project "src/Tagium.Photino.Blazor" -SelfContained $false -OutputPath $frameworkDependent
+Invoke-TagiumPublish -Project "src/Tagium.Cli" -SelfContained $false -OutputPath $frameworkDependent
 
 $variants = @(
     [pscustomobject]@{ Name = "Self-contained"; Path = $standalone },

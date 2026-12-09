@@ -141,7 +141,7 @@ public class ShippedThemeTests
 
     private static Dictionary<string, string> LoadRootPalette()
     {
-        string cssPath = Path.Combine(GetRepoRoot(), "Tagium.Photino.Blazor", "wwwroot", "css", "app.css");
+        string cssPath = Path.Combine(GetRepoRoot(), "src", "Tagium.Photino.Blazor", "wwwroot", "css", "app.css");
         // Comments are stripped first so prose inside :root can never look like a declaration.
         string css = Regex.Replace(File.ReadAllText(cssPath), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
 
@@ -154,7 +154,7 @@ public class ShippedThemeTests
 
     private static List<ThemeFile> LoadShippedThemes()
     {
-        string themesDirectory = Path.Combine(GetRepoRoot(), "Tagium.Photino.Blazor", "wwwroot", "themes");
+        string themesDirectory = Path.Combine(GetRepoRoot(), "src", "Tagium.Photino.Blazor", "wwwroot", "themes");
         Assert.True(Directory.Exists(themesDirectory), $"Theme directory not found: {themesDirectory}");
 
         List<ThemeFile> themes = [];
