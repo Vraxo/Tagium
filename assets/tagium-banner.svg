@@ -1,24 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" fill="none">
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="1600"
+  height="600"
+  viewBox="0 0 1600 600"
+  fill="none"
+>
   <title>Tagium banner</title>
-  <desc>A wide Tagium banner with its layered gradient tag symbol, title-case wordmark, and deep charcoal background.</desc>
+  <desc>
+    A wide Tagium banner with its layered gradient tag symbol, title-case
+    wordmark, and deep charcoal background.
+  </desc>
+
   <defs>
-    <linearGradient id="background" x1="120" y1="30" x2="1500" y2="590" gradientUnits="userSpaceOnUse"><stop stop-color="#39353D"/><stop offset="1" stop-color="#242127"/></linearGradient>
-    <linearGradient id="wordmark" x1="650" y1="205" x2="1120" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#F5F1F7"/><stop offset="1" stop-color="#CFC8D4"/></linearGradient>
-    <linearGradient id="app-icon-lavender" x1="53" y1="21" x2="205" y2="169" gradientUnits="userSpaceOnUse"><stop stop-color="#C3B1FF"/><stop offset="1" stop-color="#9479F4"/></linearGradient>
-    <linearGradient id="app-icon-lime" x1="53" y1="75" x2="205" y2="223" gradientUnits="userSpaceOnUse"><stop stop-color="#D5F18A"/><stop offset="1" stop-color="#A9D85D"/></linearGradient>
-    <linearGradient id="app-icon-cyan" x1="53" y1="48" x2="205" y2="196" gradientUnits="userSpaceOnUse"><stop stop-color="#8AE8ED"/><stop offset="1" stop-color="#45BFCF"/></linearGradient>
-    <filter id="app-icon-shadow" x="30" y="12" width="198" height="232" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="5"/></filter>
+    <linearGradient id="background" x1="120" y1="30" x2="1500" y2="590" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#39353D" />
+      <stop offset="1" stop-color="#242127" />
+    </linearGradient>
+
+    <linearGradient id="wordmark" x1="650" y1="205" x2="1120" y2="390" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5F1F7" />
+      <stop offset="1" stop-color="#CFC8D4" />
+    </linearGradient>
+
+    <linearGradient id="app-icon-lavender" x1="53" y1="21" x2="205" y2="169" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C3B1FF" />
+      <stop offset="1" stop-color="#9479F4" />
+    </linearGradient>
+
+    <linearGradient id="app-icon-lime" x1="53" y1="75" x2="205" y2="223" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D5F18A" />
+      <stop offset="1" stop-color="#A9D85D" />
+    </linearGradient>
+
+    <linearGradient id="app-icon-cyan" x1="53" y1="48" x2="205" y2="196" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AE8ED" />
+      <stop offset="1" stop-color="#45BFCF" />
+    </linearGradient>
+
+    <filter
+      id="app-icon-shadow"
+      x="30"
+      y="12"
+      width="198"
+      height="232"
+      color-interpolation-filters="sRGB"
+      filterUnits="userSpaceOnUse"
+    >
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
   </defs>
-  <rect width="1600" height="600" rx="36" fill="url(#background)"/>
-  <rect x="1.5" y="1.5" width="1597" height="597" rx="34.5" stroke="#FFFFFF" stroke-opacity=".055" stroke-width="3"/>
+
+  <rect
+    width="1600"
+    height="600"
+    rx="36"
+    fill="url(#background)"
+  />
+
+  <rect
+    x="1.5"
+    y="1.5"
+    width="1597"
+    height="597"
+    rx="34.5"
+    stroke="#FFFFFF"
+    stroke-opacity=".055"
+    stroke-width="3"
+  />
+
   <g transform="translate(145 99) scale(1.65)">
-    <path d="M53 78 137 48l68 43v75l-84 30-68-39V78Z" fill="#000" opacity=".22" filter="url(#app-icon-shadow)"/>
-    <path d="m53 78 84-30 68 43v75l-84 30-68-39V78Z" fill="url(#app-icon-cyan)"/>
-    <circle cx="77" cy="97" r="7" fill="#25313A"/>
-    <path d="m53 105 84-30 68 43v75l-84 30-68-39v-79Z" fill="url(#app-icon-lime)"/>
-    <circle cx="77" cy="124" r="7" fill="#29352B"/>
-    <path d="m53 51 84-30 68 43v75l-84 30-68-39V51Z" fill="url(#app-icon-lavender)"/>
-    <circle cx="77" cy="70" r="7" fill="#302B43"/>
+    <path
+      d="M53 78 137 48l68 43v75l-84 30-68-39V78Z"
+      fill="#000"
+      opacity=".22"
+      filter="url(#app-icon-shadow)"
+    />
+
+    <path
+      d="m53 78 84-30 68 43v75l-84 30-68-39V78Z"
+      fill="url(#app-icon-cyan)"
+    />
+    <circle cx="77" cy="97" r="7" fill="#25313A" />
+
+    <path
+      d="m53 105 84-30 68 43v75l-84 30-68-39v-79Z"
+      fill="url(#app-icon-lime)"
+    />
+    <circle cx="77" cy="124" r="7" fill="#29352B" />
+
+    <path
+      d="m53 51 84-30 68 43v75l-84 30-68-39V51Z"
+      fill="url(#app-icon-lavender)"
+    />
+    <circle cx="77" cy="70" r="7" fill="#302B43" />
   </g>
-  <text x="875" y="338" text-anchor="middle" fill="url(#wordmark)" font-family="'Space Grotesk', sans-serif" font-size="112" font-weight="600" letter-spacing="-2">Tagium</text>
+
+  <text
+    x="875"
+    y="338"
+    text-anchor="middle"
+    fill="url(#wordmark)"
+    font-family="'Space Grotesk', sans-serif"
+    font-size="112"
+    font-weight="600"
+    letter-spacing="-2"
+  >Tagium</text>
 </svg>
