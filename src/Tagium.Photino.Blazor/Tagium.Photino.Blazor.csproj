@@ -22,7 +22,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\Tagium.Core\Tagium.Core.csproj" />
+		<ProjectReference Include="..\Tagium.Core\Tagium.Core.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
