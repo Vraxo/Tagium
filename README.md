@@ -1,7 +1,7 @@
 # Tagium
 
 <p align="center">
-  <img src="assets/tagium-banner.svg" alt="Tagium — Organize the details" width="100%">
+  <img src="assets/tagium-banner.svg" alt="Tagium" width="100%">
 </p>
 
 <p align="center">
@@ -67,7 +67,7 @@ Both builds include the CLI as `tagium-cli.exe`, next to `Tagium.exe`. Releases 
 git clone https://github.com/Vraxo/Tagium.git
 cd Tagium
 dotnet build Tagium.slnx
-dotnet run --project Tagium.Photino.Blazor
+dotnet run --project src/Tagium.Photino.Blazor
 ```
 
 On first launch, open **Settings → Library Folders** to add folders and start the initial scan. Build outputs are written to `artifacts/bin/`.
@@ -84,16 +84,16 @@ See the [CLI reference](docs/cli.md) for commands, arguments, JSON output, and a
 
 - [CLI reference](docs/cli.md)
 - [Search syntax and keyboard shortcuts](docs/usage.md)
-- [UI design guide](Tagium.Photino.Blazor/design.md)
+- [UI design guide](src/Tagium.Photino.Blazor/design.md)
 
 ## 🗂️ Project Structure
 
 | Project | Purpose |
 | :--- | :--- |
-| [Tagium.Core](Tagium.Core) | Library services, SQLite storage, scanning, search, metadata, and thumbnails |
-| [Tagium.Photino.Blazor](Tagium.Photino.Blazor) | Desktop shell and user interface |
-| [Tagium.Cli](Tagium.Cli) | Headless command-line interface |
-| [Tagium.Core.Tests](Tagium.Core.Tests) | Unit tests |
+| [Tagium.Core](src/Tagium.Core) | Library services, SQLite storage, scanning, search, metadata, and thumbnails |
+| [Tagium.Photino.Blazor](src/Tagium.Photino.Blazor) | Desktop shell and user interface |
+| [Tagium.Cli](src/Tagium.Cli) | Headless command-line interface |
+| [Tagium.Core.Tests](tests/Tagium.Core.Tests) | Unit tests |
 
 ## 💾 Data and Backups
 

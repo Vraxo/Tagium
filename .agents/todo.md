@@ -10,8 +10,8 @@ Each item names the evidence that motivated it so it can be re-verified later.
 - [x] **`--font-size-lg` was undefined.** `Files/StatsModal.razor.css` asked for it, so `font-size` silently inherited. Now declared in `app.css` and documented in `design.md`.
 - [x] **`--breakpoint-sm` was a dead token.** Custom properties are not valid inside `@media`, so the token could never be used. Removed; the real breakpoints (shell 900px, tag manager 760px) are documented instead.
 - [x] **`TagIcon` colour-dot edge was invisible on light themes.** The original translucent white ring disappeared on Classic Light. A solid `--text-muted` ring fixed that but looked pale around coloured dots; the edge is now a thin mix of the tag colour and `--text-muted`, with a tag-colour fallback.
-- [x] **Contrast math extracted.** `Tagium.Core/Theming/ColorContrast.cs` (WCAG luminance + ratio + readable-ink picker); `TagColorContrast` is now a thin tag-specific wrapper over it.
-- [x] **Theme guardrail tests** (`Tagium.Core.Tests/Theming/ShippedThemeTests.cs`):
+- [x] **Contrast math extracted.** `src/Tagium.Core/Theming/ColorContrast.cs` (WCAG luminance + ratio + readable-ink picker); `TagColorContrast` is now a thin tag-specific wrapper over it.
+- [x] **Theme guardrail tests** (`tests/Tagium.Core.Tests/Theming/ShippedThemeTests.cs`):
   - `app.css :root` defines every contract token;
   - each shipped theme defines *exactly* the contract token set (catches missing **and** typo'd names);
   - text pairs clear WCAG AA per theme and for the `:root` fallback palette.
@@ -37,14 +37,14 @@ Still open in this area:
 - [x] Focus **trap** inside `ModalHost` and restore focus to the opener on close — `wwwroot/js/modalFocus.js` captures the opener before the dialog re-renders, traps `Tab`/`Shift+Tab` at the first/last focusable element (capture-phase listener, so Blazor keeps owning Escape), and restores focus after the dialog leaves the DOM. `ModalHost` is now `IAsyncDisposable` so the listener cannot outlive the host.
 - [ ] Verify the tab order end-to-end in the running app — CI can only prove it compiles.
 - [ ] Screen-reader pass with a real AT (Narrator/NVDA) over the grid, list and tag sidebar.
-- [x] Announce selection changes and filtered counts with a polite live region — `AppShell/LibraryAnnouncer` keeps a single mounted `role="status"` region, debounced 400 ms so arrow-key repeats collapse into one sentence, silent when only paging or a re-render changed. Wording lives in `Tagium.Core/Files/LibraryAnnouncement` with tests in `Tagium.Core.Tests/Files/LibraryAnnouncementTests.cs`.
-- [x] Folder tree is now a real `role="tree"`: `role="treeitem"` rows with `aria-level`/`aria-expanded`/`aria-selected`, children in `role="group"` inside their parent, a roving tabindex instead of every row being a tab stop, and the chevron demoted to a mouse-only `aria-hidden` affordance. Up/Down/Left/Right/Home/End are handled in Blazor via `Tagium.Core/Library/FolderTreeNavigation` (unit-tested), and `libraryNav.js` gained `focusItem` plus a suppression match on `.folder-node`.
+- [x] Announce selection changes and filtered counts with a polite live region — `AppShell/LibraryAnnouncer` keeps a single mounted `role="status"` region, debounced 400 ms so arrow-key repeats collapse into one sentence, silent when only paging or a re-render changed. Wording lives in `src/Tagium.Core/Files/LibraryAnnouncement` with tests in `tests/Tagium.Core.Tests/Files/LibraryAnnouncementTests.cs`.
+- [x] Folder tree is now a real `role="tree"`: `role="treeitem"` rows with `aria-level`/`aria-expanded`/`aria-selected`, children in `role="group"` inside their parent, a roving tabindex instead of every row being a tab stop, and the chevron demoted to a mouse-only `aria-hidden` affordance. Up/Down/Left/Right/Home/End are handled in Blazor via `src/Tagium.Core/Library/FolderTreeNavigation` (unit-tested), and `libraryNav.js` gained `focusItem` plus a suppression match on `.folder-node`.
 
 ## 3. Multi-select model — shipped
 
 Evidence: `AppState.SelectFile(id, multiSelect, rangeSelect)` accepted `rangeSelect` and ignored it. Both views were already passing `e.ShiftKey` into it, so Shift+click silently behaved like a plain click and the gesture simply did nothing.
 
-- [x] `Tagium.Core/Files/SelectionRange.Between` — inclusive span between anchor and target in display order, direction-agnostic, empty when either endpoint is not in the list. Tested in `Tagium.Core.Tests/Files/SelectionRangeTests.cs`.
+- [x] `src/Tagium.Core/Files/SelectionRange.Between` — inclusive span between anchor and target in display order, direction-agnostic, empty when either endpoint is not in the list. Tested in `tests/Tagium.Core.Tests/Files/SelectionRangeTests.cs`.
 - [x] `AppState` keeps a `_selectionAnchor`: plain click, Ctrl+click and plain arrow movement move it; Shift+click and Shift+arrow extend from it and leave it where it is, so repeated shift gestures grow from the original row.
 - [x] The span is scoped to the current page in display order — exactly what the grid and list render — so a stale anchor cannot select rows the user cannot see. An anchor that left the page falls back to a plain click.
 - [x] The anchor is dropped by search/folder/missing-only changes, `SetSelection` (Ctrl+A) and `ClearSelection`, so a range never starts from a filtered-away row.
@@ -83,7 +83,7 @@ Evidence: themes can only be added by dropping JSON into AppData — Settings me
 
 Evidence: the query language (`tag:`, `rating:`, `size:`, `ext:`, `added:`, `modified:`, `has:`, `missing:`, `untagged`, `-`) is the only way to filter, and the search box forgot everything the moment a query was cleared — so long queries were retyped from scratch.
 
-- [x] `Tagium.Core/Search/SearchHistory` owns the rules and is unit-tested (`SearchHistoryTests`): newest first, case-insensitive dedupe, a shorter prefix is collapsed when its longer query arrives ("pho" then "photos" leaves one entry), blank never enters, capped at 10.
+- [x] `src/Tagium.Core/Search/SearchHistory` owns the rules and is unit-tested (`SearchHistoryTests`): newest first, case-insensitive dedupe, a shorter prefix is collapsed when its longer query arrives ("pho" then "photos" leaves one entry), blank never enters, capped at 10.
 - [x] `Settings.RecentSearches` persists across restarts, with `SettingsManager.RecordRecentSearch` skipping the file write when nothing moved.
 - [x] `SearchInput` shows the history on focus, filtered by whatever is already typed, and applies a suggestion on click. Real buttons in a labelled group, so Tab reaches them; Escape closes the list without changing the query.
 - [x] A query is recorded when it is confirmed — Enter, leaving the box, or picking a suggestion — not on every keystroke, so live search does not fill the list with prefixes.
@@ -99,7 +99,7 @@ Still open:
 
 Evidence: the query language existed only in the README. Nothing in the window said that `rating:>=4`, `size:>5mb`, `has:title` or `-tag:x` were possible, so the only discoverable search was a bare word.
 
-- [x] `Tagium.Core/Search/SearchSyntaxHelp` holds the reference as data: twelve rows of syntax, meaning and real example queries, rendered by the search box.
+- [x] `src/Tagium.Core/Search/SearchSyntaxHelp` holds the reference as data: twelve rows of syntax, meaning and real example queries, rendered by the search box.
 - [x] `SearchSyntaxHelpTests` tests the docs against the compiler rather than trusting them: every example must compile into a filter, every `key:value` example must reach a field clause instead of the raw-tag fallback, and every key in `SearchQueryCompiler.CategoryKeys` must be mentioned. Documentation can no longer drift silently.
 - [x] `SearchInput` gained a `?` toggle inside the box (`aria-expanded`, Escape closes, never open at the same time as the history list).
 
@@ -120,9 +120,9 @@ N files started N tasks that each blocked a thread-pool thread on the single loc
 nothing in the UI. The queue with progress and cancellation (`QueueTagMetadataSync`) existed, but
 only tag rename used it — and the status bar label said "for renamed tag" whatever happened.
 
-- [x] `Tagium.Core/Metadata/FileSyncQueue` owns ordering, de-duplication, cancellation and counting;
+- [x] `src/Tagium.Core/Metadata/FileSyncQueue` owns ordering, de-duplication, cancellation and counting;
   performing a write is injected, so the queue is testable without ExifTool, SQLite or files
-  (`Tagium.Core.Tests/Metadata/FileSyncQueueTests`): strictly one write in flight, queue order kept,
+  (`tests/Tagium.Core.Tests/Metadata/FileSyncQueueTests`): strictly one write in flight, queue order kept,
   a false or throwing write counted as a failure without stranding the rest of the batch, a file
   re-edited while its write is in flight written again, `CancelPending` dropping only what has not
   been handed to ExifTool yet.
