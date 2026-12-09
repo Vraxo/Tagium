@@ -124,7 +124,7 @@ jobs:
             "$env:FRAMEWORK_DEPENDENT_NAME.zip"
           )) {
             $archivePath = Join-Path "." $archiveName
-            $sidecarPath = "${archivePath}.sha256"
+            $sidecarPath = "$($archivePath).sha256"
             if (-not (Test-Path $archivePath)) {
               throw "Release archive not found: $archivePath"
             }
