@@ -73,7 +73,7 @@ public class TagIndicatorStylesTests
         }
 
         Assert.NotNull(directory);
-        string path = Path.Combine(directory.FullName, "Tagium.Photino.Blazor", "Tags", fileName);
+        string path = Path.Combine(directory.FullName, "src", "Tagium.Photino.Blazor", "Tags", fileName);
         return Regex.Replace(File.ReadAllText(path), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
     }
 }
