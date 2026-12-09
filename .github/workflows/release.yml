@@ -113,6 +113,35 @@ jobs:
             -PublishDirectory "artifacts/publish" `
             -ArtifactDirectory "."
 
+      - name: Verify packaged archives and SHA-256 sidecars
+        shell: pwsh
+        env:
+          STANDALONE_NAME: ${{ steps.pack.outputs.name }}
+          FRAMEWORK_DEPENDENT_NAME: ${{ steps.pack.outputs.fdd_name }}
+        run: |
+          foreach ($archiveName in @(
+            "$env:STANDALONE_NAME.zip",
+            "$env:FRAMEWORK_DEPENDENT_NAME.zip"
+          )) {
+            $archivePath = Join-Path "." $archiveName
+            $sidecarPath = "$($archivePath).sha256"
+            if (-not (Test-Path $archivePath)) {
+              throw "Release archive not found: $archivePath"
+            }
+            if (-not (Test-Path $sidecarPath)) {
+              throw "SHA-256 sidecar not found: $sidecarPath"
+            }
+
+            $expectedHash = (Get-Content -Raw $sidecarPath).Trim().ToLowerInvariant()
+            $actualHash = (Get-FileHash $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($expectedHash.Length -ne 64 -or $expectedHash -match '[^a-f0-9]') {
+              throw "SHA-256 sidecar contains an invalid hash: $sidecarPath"
+            }
+            if ($expectedHash -ne $actualHash) {
+              throw "SHA-256 sidecar did not match $archiveName"
+            }
+          }
+
       - name: Create release
         shell: bash
         env:
