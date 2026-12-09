@@ -2,6 +2,7 @@
   <title>Tagium banner</title>
   <desc>A wide, minimalist Tagium banner with the layered gradient tag symbol and a clean wordmark on a deep charcoal background.</desc>
   <defs>
+    <style type="text/css">@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&amp;display=swap');</style>
     <linearGradient id="background" x1="120" y1="30" x2="1500" y2="590" gradientUnits="userSpaceOnUse"><stop stop-color="#39353D"/><stop offset="1" stop-color="#242127"/></linearGradient>
     <linearGradient id="frontTag" x1="170" y1="155" x2="510" y2="455" gradientUnits="userSpaceOnUse"><stop stop-color="#A9DC76"/><stop offset=".52" stop-color="#78DCE8"/><stop offset="1" stop-color="#65C6D8"/></linearGradient>
     <linearGradient id="backTag" x1="280" y1="90" x2="540" y2="370" gradientUnits="userSpaceOnUse"><stop stop-color="#C4B5FD"/><stop offset="1" stop-color="#AB9DF2"/></linearGradient>
@@ -16,7 +17,7 @@
   <path d="M204 156H366C380 156 393 162 403 172L509 278C528 297 528 327 509 346L403 452C393 462 380 468 366 468H204C178 468 157 447 157 421V203C157 177 178 156 204 156Z" fill="url(#frontTag)"/>
   <circle cx="454" cy="312" r="20" fill="#302D33"/><circle cx="454" cy="312" r="20" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
   <path d="M229 246H318M229 294H288M229 342H303" stroke="#25343A" stroke-linecap="round" stroke-width="14" opacity=".24"/>
-  <text x="650" y="318" fill="url(#wordmark)" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="112" font-weight="650" letter-spacing="9">TAGIUM</text>
+  <text x="650" y="318" fill="url(#wordmark)" font-family="Space Grotesk, Inter, Segoe UI, Arial, sans-serif" font-size="112" font-weight="600" letter-spacing="9">TAGIUM</text>
   <rect x="656" y="365" width="74" height="5" rx="2.5" fill="#8BD8D5" opacity=".9"/>
-  <text x="656" y="414" fill="#B9B2BF" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="450" letter-spacing="5" opacity=".82">ORGANIZE THE DETAILS</text>
+  <text x="656" y="414" fill="#B9B2BF" font-family="Space Grotesk, Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="400" letter-spacing="5" opacity=".82">ORGANIZE THE DETAILS</text>
 </svg>
