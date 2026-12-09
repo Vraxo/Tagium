@@ -11,8 +11,6 @@
   </defs>
   <rect width="1600" height="600" rx="36" fill="url(#background)"/><rect width="1600" height="600" rx="36" fill="url(#glow)"/>
   <rect x="1.5" y="1.5" width="1597" height="597" rx="34.5" stroke="#FFFFFF" stroke-opacity=".055" stroke-width="3"/>
-  <path d="M1110 0V600" stroke="#FFFFFF" stroke-opacity=".055"/><path d="M1160 0V600" stroke="#FFFFFF" stroke-opacity=".025"/>
-  <circle cx="1450" cy="105" r="2" fill="#FFFFFF" opacity=".22"/><circle cx="1490" cy="105" r="2" fill="#FFFFFF" opacity=".12"/><circle cx="1530" cy="105" r="2" fill="#FFFFFF" opacity=".08"/><path d="M1270 500H1515" stroke="#FFFFFF" stroke-opacity=".07"/>
   <path d="M204 156H366L478 268C497 287 497 317 478 336L366 448H204C178 448 157 427 157 401V203C157 177 178 156 204 156Z" fill="#09080B" opacity=".48" filter="url(#softShadow)"/>
   <path d="M302 83H435C449 83 461 88 471 98L566 193C585 212 585 242 566 261L471 356C461 366 449 371 435 371H302C276 371 255 350 255 324V130C255 104 276 83 302 83Z" fill="url(#backTag)"/><circle cx="539" cy="227" r="19" fill="#302B35"/>
   <path d="M204 156H366C380 156 393 162 403 172L509 278C528 297 528 327 509 346L403 452C393 462 380 468 366 468H204C178 468 157 447 157 421V203C157 177 178 156 204 156Z" fill="url(#frontTag)"/>
