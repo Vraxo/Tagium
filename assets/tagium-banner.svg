@@ -11,12 +11,40 @@
   </defs>
   <rect width="1600" height="600" rx="36" fill="url(#background)"/><rect width="1600" height="600" rx="36" fill="url(#glow)"/>
   <rect x="1.5" y="1.5" width="1597" height="597" rx="34.5" stroke="#FFFFFF" stroke-opacity=".055" stroke-width="3"/>
-  <path d="M204 156H366L478 268C497 287 497 317 478 336L366 448H204C178 448 157 427 157 401V203C157 177 178 156 204 156Z" fill="#09080B" opacity=".48" filter="url(#softShadow)"/>
-  <path d="M302 83H435C449 83 461 88 471 98L566 193C585 212 585 242 566 261L471 356C461 366 449 371 435 371H302C276 371 255 350 255 324V130C255 104 276 83 302 83Z" fill="url(#backTag)"/><circle cx="539" cy="227" r="19" fill="#302B35"/>
-  <path d="M204 156H366C380 156 393 162 403 172L509 278C528 297 528 327 509 346L403 452C393 462 380 468 366 468H204C178 468 157 447 157 421V203C157 177 178 156 204 156Z" fill="url(#frontTag)"/>
-  <circle cx="454" cy="312" r="20" fill="#302D33"/><circle cx="454" cy="312" r="20" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="3"/>
-  <path d="M229 246H318M229 294H288M229 342H303" stroke="#25343A" stroke-linecap="round" stroke-width="14" opacity=".24"/>
-  <g role="img" aria-label="TAGIUM" fill="url(#wordmark)">
+<g transform="translate(145 89) scale(1.65)">
+<title>Tagium</title>
+  <defs>
+    <linearGradient id="app-icon-tile" x1="20" y1="12" x2="236" y2="244" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#292A36"/>
+      <stop offset="1" stop-color="#171820"/>
+    </linearGradient>
+    <linearGradient id="app-icon-lavender" x1="53" y1="21" x2="205" y2="169" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C3B1FF"/>
+      <stop offset="1" stop-color="#9479F4"/>
+    </linearGradient>
+    <linearGradient id="app-icon-lime" x1="53" y1="75" x2="205" y2="223" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D5F18A"/>
+      <stop offset="1" stop-color="#A9D85D"/>
+    </linearGradient>
+    <linearGradient id="app-icon-cyan" x1="53" y1="48" x2="205" y2="196" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8AE8ED"/>
+      <stop offset="1" stop-color="#45BFCF"/>
+    </linearGradient>
+    <filter id="app-icon-shadow" x="30" y="12" width="198" height="232" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#app-icon-tile)"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="1.5"/>
+  <path d="M53 78 137 48l68 43v75l-84 30-68-39V78Z" fill="#000" opacity=".22" filter="url(#app-icon-shadow)"/>
+  <path d="m53 78 84-30 68 43v75l-84 30-68-39V78Z" fill="url(#app-icon-cyan)"/>
+  <circle cx="77" cy="97" r="7" fill="#25313A"/>
+  <path d="m53 105 84-30 68 43v75l-84 30-68-39v-79Z" fill="url(#app-icon-lime)"/>
+  <circle cx="77" cy="124" r="7" fill="#29352B"/>
+  <path d="m53 51 84-30 68 43v75l-84 30-68-39V51Z" fill="url(#app-icon-lavender)"/>
+  <circle cx="77" cy="70" r="7" fill="#302B43"/>
+  </g>
+    <g role="img" aria-label="TAGIUM" fill="url(#wordmark)">
     <path transform="translate(650.00 318) scale(0.112000 -0.112000)" d="M234 0L234 591L25 591L25 700L563 700L563 591L354 591L354 0Z"/>
     <path transform="translate(724.86 318) scale(0.112000 -0.112000)" d="M20 0L212 700L421 700L613 0L489 0L447 160L186 160L144 0ZM214 270L419 270L325 625L308 625Z"/>
     <path transform="translate(804.75 318) scale(0.112000 -0.112000)" d="M312 -14Q238 -14 179.5 18.5Q121 51 86.5 113.5Q52 176 52 267L52 433Q52 569 128 641.5Q204 714 332 714Q460 714 529 645.5Q598 577 598 461L598 457L480 457L480 465Q480 505 464 537Q448 569 415 587.5Q382 606 332 606Q258 606 215.5 560.5Q173 515 173 435L173 265Q173 186 215.5 139Q258 92 334 92Q410 92 445 133Q480 174 480 238L480 250L303 250L303 352L598 352L598 0L488 0L488 69L471 69Q463 51 446 31.5Q429 12 397.5 -1Q366 -14 312 -14Z"/>
