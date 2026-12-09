@@ -14,10 +14,6 @@
 <g transform="translate(145 89) scale(1.65)">
 <title>Tagium</title>
   <defs>
-    <linearGradient id="app-icon-tile" x1="20" y1="12" x2="236" y2="244" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#292A36"/>
-      <stop offset="1" stop-color="#171820"/>
-    </linearGradient>
     <linearGradient id="app-icon-lavender" x1="53" y1="21" x2="205" y2="169" gradientUnits="userSpaceOnUse">
       <stop stop-color="#C3B1FF"/>
       <stop offset="1" stop-color="#9479F4"/>
@@ -34,8 +30,6 @@
       <feGaussianBlur stdDeviation="5"/>
     </filter>
   </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#app-icon-tile)"/>
-  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="1.5"/>
   <path d="M53 78 137 48l68 43v75l-84 30-68-39V78Z" fill="#000" opacity=".22" filter="url(#app-icon-shadow)"/>
   <path d="m53 78 84-30 68 43v75l-84 30-68-39V78Z" fill="url(#app-icon-cyan)"/>
   <circle cx="77" cy="97" r="7" fill="#25313A"/>
