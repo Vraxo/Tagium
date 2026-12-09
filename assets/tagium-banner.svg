@@ -4,14 +4,12 @@
   <defs>
     <linearGradient id="background" x1="120" y1="30" x2="1500" y2="590" gradientUnits="userSpaceOnUse"><stop stop-color="#39353D"/><stop offset="1" stop-color="#242127"/></linearGradient>
     <linearGradient id="wordmark" x1="650" y1="205" x2="1120" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#F5F1F7"/><stop offset="1" stop-color="#CFC8D4"/></linearGradient>
-    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(390 0 0 260 360 300)" gradientUnits="userSpaceOnUse"><stop stop-color="#8BD8D5" stop-opacity=".13"/><stop offset="1" stop-color="#8BD8D5" stop-opacity="0"/></radialGradient>
     <linearGradient id="app-icon-lavender" x1="53" y1="21" x2="205" y2="169" gradientUnits="userSpaceOnUse"><stop stop-color="#C3B1FF"/><stop offset="1" stop-color="#9479F4"/></linearGradient>
     <linearGradient id="app-icon-lime" x1="53" y1="75" x2="205" y2="223" gradientUnits="userSpaceOnUse"><stop stop-color="#D5F18A"/><stop offset="1" stop-color="#A9D85D"/></linearGradient>
     <linearGradient id="app-icon-cyan" x1="53" y1="48" x2="205" y2="196" gradientUnits="userSpaceOnUse"><stop stop-color="#8AE8ED"/><stop offset="1" stop-color="#45BFCF"/></linearGradient>
     <filter id="app-icon-shadow" x="30" y="12" width="198" height="232" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="5"/></filter>
   </defs>
   <rect width="1600" height="600" rx="36" fill="url(#background)"/>
-  <rect width="1600" height="600" rx="36" fill="url(#glow)"/>
   <rect x="1.5" y="1.5" width="1597" height="597" rx="34.5" stroke="#FFFFFF" stroke-opacity=".055" stroke-width="3"/>
   <g transform="translate(145 99) scale(1.65)">
     <path d="M53 78 137 48l68 43v75l-84 30-68-39V78Z" fill="#000" opacity=".22" filter="url(#app-icon-shadow)"/>
