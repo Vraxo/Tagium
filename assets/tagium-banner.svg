@@ -1,8 +1,8 @@
 <svg
   xmlns="http://www.w3.org/2000/svg"
   width="1600"
-  height="600"
-  viewBox="0 0 1600 600"
+  height="400"
+  viewBox="0 0 1600 400"
   fill="none"
 >
   <title>Tagium banner</title>
@@ -52,8 +52,8 @@
 
   <rect
     width="1600"
-    height="600"
-    rx="36"
+    height="400"
+    rx="24"
     fill="url(#background)"
   />
 
@@ -61,14 +61,15 @@
     x="1.5"
     y="1.5"
     width="1597"
-    height="597"
-    rx="34.5"
+    height="397"
+    rx="22.5"
     stroke="#FFFFFF"
     stroke-opacity=".055"
     stroke-width="3"
   />
 
-  <g transform="translate(145 99) scale(1.65)">
+  <g transform="translate(71.2 -40.3) scale(0.8)">
+    <g transform="translate(145 99) scale(1.65)">
     <path
       d="M53 78 137 48l68 43v75l-84 30-68-39V78Z"
       fill="#000"
@@ -93,8 +94,10 @@
       fill="url(#app-icon-lavender)"
     />
     <circle cx="77" cy="70" r="7" fill="#302B43" />
+    </g>
   </g>
 
+  <g transform="translate(0 -100)">
   <text
     x="875"
     y="338"
@@ -105,4 +108,5 @@
     font-weight="600"
     letter-spacing="-2"
   >Tagium</text>
+  </g>
 </svg>
