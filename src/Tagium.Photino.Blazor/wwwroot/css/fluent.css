@@ -68,8 +68,8 @@
 }
 
 :root[data-interface-style="windows11"] .splitter {
-    width: 4px !important;
-    background: transparent !important;
+    width: 1px !important;
+    background: var(--fluent-divider) !important;
     cursor: col-resize !important;
 }
 
