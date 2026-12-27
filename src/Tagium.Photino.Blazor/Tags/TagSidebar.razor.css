@@ -1,4 +1,4 @@
-﻿.sidebar-container {
+.sidebar-container {
     display: flex;
     flex-direction: column;
     height: 100%;
@@ -83,6 +83,15 @@
 
 .tag-search-input::placeholder {
     color: var(--text-muted);
+}
+
+/* The input is type="search", which adds the browser's own clear button. Hide it so the
+   component's clear button is the only one shown. */
+.tag-search-input::-webkit-search-cancel-button,
+.tag-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
 }
 
 .tag-search-clear {
