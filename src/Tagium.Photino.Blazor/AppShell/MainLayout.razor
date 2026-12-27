@@ -101,13 +101,29 @@
         overflow-x: hidden !important;
     }
 
-    /* 9. Guard splitters from collapsing or wrapping */
+    /* 9. Splitters are a 1px divider line, not a thick gap. The wider drag target lives in ::before
+          so resizing is still easy to hit. */
     .splitter {
-        width: 4px !important;
+        width: 1px !important;
+        margin: 0 !important;
         cursor: col-resize !important;
-        background-color: var(--bg-color) !important;
+        background-color: var(--border-color) !important;
         align-self: stretch !important;
         flex-shrink: 0 !important;
+    }
+
+    .splitter::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: -3px;
+        right: -3px;
+    }
+
+    .splitter:hover,
+    .splitter.active {
+        background-color: var(--primary-color) !important;
     }
 
     /* 10. Collapsed panels hide entirely along with their splitters */
