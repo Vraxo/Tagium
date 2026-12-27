@@ -43,18 +43,21 @@
             <div class="segmented-control">
                 <button type="button" class="segment-btn @(NavigationState.CurrentView == AppView.Files ? "active" : "")"
                         aria-pressed="@(NavigationState.CurrentView == AppView.Files ? "true" : "false")"
+                        aria-label="Files"
                         @onclick="() => NavigationState.SwitchView(AppView.Files)">
-                    <i class="fa-solid fa-images" aria-hidden="true"></i> Files
+                    <i class="fa-solid fa-images" aria-hidden="true"></i><span class="segment-label">Files</span>
                 </button>
                 <button type="button" class="segment-btn @(NavigationState.CurrentView == AppView.Folders ? "active" : "")"
                         aria-pressed="@(NavigationState.CurrentView == AppView.Folders ? "true" : "false")"
+                        aria-label="Folders"
                         @onclick="() => NavigationState.SwitchView(AppView.Folders)">
-                    <i class="fa-solid fa-folder-tree" aria-hidden="true"></i> Folders
+                    <i class="fa-solid fa-folder-tree" aria-hidden="true"></i><span class="segment-label">Folders</span>
                 </button>
                 <button type="button" class="segment-btn @(NavigationState.CurrentView == AppView.Tags ? "active" : "")"
                         aria-pressed="@(NavigationState.CurrentView == AppView.Tags ? "true" : "false")"
+                        aria-label="Tags"
                         @onclick="() => NavigationState.SwitchView(AppView.Tags)">
-                    <i class="fa-solid fa-tags" aria-hidden="true"></i> Tags
+                    <i class="fa-solid fa-tags" aria-hidden="true"></i><span class="segment-label">Tags</span>
                 </button>
             </div>
         }
