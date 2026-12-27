@@ -23,7 +23,7 @@
                             type="button"
                             title="Show files tagged @tag.Name"
                             aria-label="Show files tagged @tag.Name"
-                            @onclick="() => NavigationState.SetSearch(tag.Name)">@tag.Name</button>
+                            @onclick="() => BrowseTag(tag)">@tag.Name</button>
                     <button class="btn-remove-tag"
                             type="button"
                             title="Remove @tag.Name from selected files"
@@ -64,7 +64,7 @@
                                     type="button"
                                     title="Show files tagged @assignment.Tag.Name"
                                     aria-label="Show files tagged @assignment.Tag.Name"
-                                    @onclick="() => NavigationState.SetSearch(assignment.Tag.Name)">@assignment.Tag.Name</button>
+                                    @onclick="() => BrowseTag(assignment.Tag)">@assignment.Tag.Name</button>
                             <span class="partial-tag-count">@assignment.AssignedCount/@assignment.SelectedCount</span>
                             <button class="btn-apply-partial-tag"
                                     type="button"

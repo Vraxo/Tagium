@@ -63,8 +63,22 @@ public partial class TagSidebar : IDisposable
             return;
         }
 
-        ActivateOnKey(e, () => SetSearch(tag.Name));
+        ActivateOnKey(e, () => BrowseTag(tag));
     }
+
+    /// <summary>
+    /// Narrow the file list to files that actually carry the tag. We scope the query with the
+    /// <c>tag:</c> prefix rather than a bare name, because a bare term is a free-text filter that
+    /// also matches file and directory names (so a folder named "wallpaper" would pull in files
+    /// that were never tagged with it).
+    /// </summary>
+    private void BrowseTag(Tag tag) => SetSearch($"tag:{tag.Name}");
+
+    /// <summary>True when the sidebar entry for <paramref name="tag"/> is the active filter.</summary>
+    private bool IsTagActive(Tag tag) =>
+        NavigationState.SearchText.Equals($"tag:{tag.Name}", StringComparison.OrdinalIgnoreCase)
+        && !NavigationState.IsMissingOnly
+        && NavigationState.CurrentView == AppView.Files;
 
     private void OpenTagContextMenu(MouseEventArgs e, Tag tag)
     {
