@@ -300,7 +300,7 @@ public partial class TagManagerView
 
     private void BrowseTag(Tag tag)
     {
-        NavigationState.SetSearch(tag.Name);
+        NavigationState.SetSearch($"tag:{tag.Name}");
     }
 
     private void SetGraphView(bool graphView)

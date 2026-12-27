@@ -85,9 +85,7 @@
 
         @foreach (var tag in FilteredTags)
         {
-            bool isActive = NavigationState.SearchText.Equals(tag.Name, StringComparison.OrdinalIgnoreCase)
-            && !NavigationState.IsMissingOnly
-            && NavigationState.CurrentView == AppView.Files;
+            bool isActive = IsTagActive(tag);
 
             if (Settings.Current.TagSidebarStyle == TagSidebarDisplayMode.MinimalCircle)
             {
@@ -97,7 +95,7 @@
                      aria-haspopup="menu"
                      tabindex="0"
                      aria-current="@(isActive ? "true" : "false")"
-                     @onclick="() => SetSearch(tag.Name)"
+                     @onclick="() => BrowseTag(tag)"
                      @onkeydown="e => HandleTagKeyDown(e, tag)"
                      @oncontextmenu="e => OpenTagContextMenu(e, tag)"
                      @oncontextmenu:preventDefault="true"
@@ -115,7 +113,7 @@
                      aria-haspopup="menu"
                      tabindex="0"
                      aria-current="@(isActive ? "true" : "false")"
-                     @onclick="() => SetSearch(tag.Name)"
+                     @onclick="() => BrowseTag(tag)"
                      @onkeydown="e => HandleTagKeyDown(e, tag)"
                      @oncontextmenu="e => OpenTagContextMenu(e, tag)"
                      @oncontextmenu:preventDefault="true"

@@ -189,6 +189,10 @@ public partial class TagInspectorPanel : IDisposable
             ToastType.Success);
     }
 
+    // Filter the file list to files that actually carry this tag. A bare name would be treated as a
+    // free-text search and also match folder/file names, so scope it with the tag: prefix.
+    private void BrowseTag(Tag tag) => NavigationState.SetSearch($"tag:{tag.Name}");
+
     public void Dispose()
     {
         Library.LibraryChanged -= OnLibraryChanged;

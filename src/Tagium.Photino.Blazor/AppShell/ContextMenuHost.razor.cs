@@ -172,7 +172,7 @@ public partial class ContextMenuHost : IDisposable
 
     private void FilterFilesByTag()
     {
-        NavigationState.SetSearch(ContextMenu.Name);
+        NavigationState.SetSearch($"tag:{ContextMenu.Name}");
         Close();
     }
 
