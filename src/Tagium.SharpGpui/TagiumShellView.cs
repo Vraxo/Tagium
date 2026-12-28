@@ -1,14 +1,27 @@
 using SharpGpui;
+using Tagium.Core.Core;
+using Tagium.Core.Files;
+using Tagium.Core.Library;
+using Tagium.Core.Tags;
 using static SharpGpui.Elements;
 
 namespace Tagium.SharpGpui;
 
 /// <summary>
 /// Root Tagium desktop shell view mirroring src/Tagium.Photino.Blazor/AppShell/MainLayout.razor
-/// in layout, dimensions, and exact color palette from wwwroot/css/app.css.
+/// in layout, dimensions, exact color palette from wwwroot/css/app.css, and live Tagium.Core data.
 /// </summary>
 public sealed class TagiumShellView : IRender
 {
+    private readonly LibraryRootRepository? _rootsRepo;
+    private readonly FileRepository? _filesRepo;
+    private readonly TagRepository? _tagsRepo;
+
+    private List<LibraryRoot> _roots = [];
+    private List<FileEntry> _allFiles = [];
+    private List<Tag> _tags = [];
+    private FileEntry? _selectedFile;
+
     private string _activeSection = "All Media";
     private string _viewMode = "Grid";
     private bool _darkTheme = true;
@@ -30,6 +43,47 @@ public sealed class TagiumShellView : IRender
         "Settings"
     ];
 
+    public TagiumShellView(
+        LibraryRootRepository? rootsRepo = null,
+        FileRepository? filesRepo = null,
+        TagRepository? tagsRepo = null)
+    {
+        _rootsRepo = rootsRepo;
+        _filesRepo = filesRepo;
+        _tagsRepo = tagsRepo;
+        RefreshLibraryData();
+    }
+
+    public void RefreshLibraryData()
+    {
+        try
+        {
+            _roots = _rootsRepo?.GetAll() ?? [];
+            _allFiles = _filesRepo?.GetFilesWithTags(SortBy.Name, SortDirection.Asc) ?? [];
+            _tags = _tagsRepo?.GetAll() ?? [];
+            if (_selectedFile is not null)
+            {
+                _selectedFile = _allFiles.FirstOrDefault(f => f.Id == _selectedFile.Id);
+            }
+        }
+        catch
+        {
+            // Keep UI responsive if library DB is not initialized yet.
+            _roots = [];
+            _allFiles = [];
+            _tags = [];
+        }
+    }
+
+    private List<FileEntry> GetFilteredFiles() => _activeSection switch
+    {
+        "Images" => _allFiles.Where(f => SupportedFormats.IsImage(Path.GetExtension(f.Path))).ToList(),
+        "Videos" => _allFiles.Where(f => SupportedFormats.IsVideo(Path.GetExtension(f.Path))).ToList(),
+        "Unrated" => _allFiles.Where(f => f.Rating is null or 0).ToList(),
+        "Untagged" => _allFiles.Where(f => f.Tags.Count == 0).ToList(),
+        _ => _allFiles
+    };
+
     public IElement Render(Window window)
     {
         // Mirrors src/Tagium.Photino.Blazor/wwwroot/css/app.css
@@ -46,6 +100,8 @@ public sealed class TagiumShellView : IRender
         window.BackgroundColor = bgColor;
         window.DefaultTextColor = textColor;
 
+        var filtered = GetFilteredFiles();
+
         return Div()
             .FlexRow()
             .SizeFull()
@@ -55,9 +111,9 @@ public sealed class TagiumShellView : IRender
             // 1. Left sidebar-panel (220px, --panel-bg)
             .Child(BuildSidebar(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
             // 2. Center content-panel (flex: 1, --bg-color)
-            .Child(BuildContentPanel(window, bgColor, panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
+            .Child(BuildContentPanel(window, filtered, bgColor, panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
             // 3. Right inspector-panel (320px, --panel-bg)
-            .Child(BuildInspectorPanel(panelBg, surfaceBg, mediaBg, borderColor, textMuted));
+            .Child(BuildInspectorPanel(panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint));
     }
 
     private Div BuildSidebar(
@@ -118,14 +174,33 @@ public sealed class TagiumShellView : IRender
                     .TextSize(11)
                     .FontSemiBold()
                     .TextColor(textMuted)
-                    .Child("FOLDERS"))
-            .Child(
+                    .Child($"FOLDERS ({_roots.Count})"))
+            .When(_roots.Count == 0, d => d.Child(
                 Div()
                     .Px(8)
                     .Py(6)
                     .TextSize(12)
                     .TextColor(textMuted)
-                    .Child("No folders added"))
+                    .Child("No folders added")))
+            .When(_roots.Count > 0, d => d.Children(_roots.Take(8).Select(root =>
+                Div()
+                    .Px(8)
+                    .Py(5)
+                    .Rounded(5)
+                    .TextSize(12)
+                    .TextColor(textMuted)
+                    .Child(Path.GetFileName(root.Path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
+                        ? name
+                        : root.Path))))
+            // Tags summary
+            .Child(
+                Div()
+                    .Px(6)
+                    .Py(8)
+                    .TextSize(11)
+                    .FontSemiBold()
+                    .TextColor(textMuted)
+                    .Child($"TAGS ({_tags.Count})"))
             // Spacer
             .Child(Div().FlexGrow())
             // Tools / bottom nav
@@ -157,6 +232,7 @@ public sealed class TagiumShellView : IRender
 
     private Div BuildContentPanel(
         Window window,
+        List<FileEntry> filtered,
         Hsla bgColor,
         Hsla panelBg,
         Hsla surfaceBg,
@@ -207,21 +283,48 @@ public sealed class TagiumShellView : IRender
                             .Child(BuildToolbarToggle("List", surfaceBg, borderColor, textMuted, primary, primaryTint))))
             // view-container
             .Child(
-                Div()
-                    .FlexCol()
-                    .FlexGrow()
-                    .WFull()
-                    .ItemsCenter()
-                    .JustifyCenter()
-                    .Gap(8)
-                    .P(24)
-                    .OverflowScroll()
-                    .Child(Div().TextSize(16).FontSemiBold().Child(_activeSection))
-                    .Child(
-                        Div()
-                            .TextSize(13)
-                            .TextColor(textMuted)
-                            .Child($"Showing {_viewMode.ToLowerInvariant()} view — add library folders in Settings to index media.")))
+                filtered.Count == 0
+                    ? Div()
+                        .FlexCol()
+                        .FlexGrow()
+                        .WFull()
+                        .ItemsCenter()
+                        .JustifyCenter()
+                        .Gap(8)
+                        .P(24)
+                        .OverflowScroll()
+                        .Child(Div().TextSize(16).FontSemiBold().Child(_activeSection))
+                        .Child(
+                            Div()
+                                .TextSize(13)
+                                .TextColor(textMuted)
+                                .Child($"Showing {_viewMode.ToLowerInvariant()} view — add library folders in Settings to index media."))
+                    : Div()
+                        .FlexCol()
+                        .FlexGrow()
+                        .WFull()
+                        .Gap(6)
+                        .P(12)
+                        .OverflowScroll()
+                        .Children(filtered.Take(40).Select(file =>
+                        {
+                            var isSelected = _selectedFile?.Id == file.Id;
+                            return Div()
+                                .FlexRow()
+                                .ItemsCenter()
+                                .JustifyBetween()
+                                .WFull()
+                                .Px(12)
+                                .Py(8)
+                                .Rounded(6)
+                                .Border(1)
+                                .When(isSelected, d => d.Bg(primaryTint).BorderColor(primary))
+                                .When(!isSelected, d => d.Bg(surfaceBg).BorderColor(borderColor))
+                                .CursorPointer()
+                                .OnClick(() => _selectedFile = file)
+                                .Child(Div().TextSize(13).Child(Path.GetFileName(file.Path)))
+                                .Child(Div().TextSize(11).TextColor(textMuted).Child(FormatSize(file.Size)));
+                        })))
             // StatusBar (26px)
             .Child(
                 Div()
@@ -236,7 +339,7 @@ public sealed class TagiumShellView : IRender
                     .BorderColor(borderColor)
                     .TextSize(11)
                     .TextColor(textMuted)
-                    .Child("0 items")
+                    .Child($"{filtered.Count} items")
                     .Child($"SharpGpui · {window.PlatformWindow.RenderBackend.Name}"));
 
     private Div BuildToolbarToggle(
@@ -261,20 +364,20 @@ public sealed class TagiumShellView : IRender
             .Child(mode);
     }
 
-    private static Div BuildInspectorPanel(
+    private Div BuildInspectorPanel(
         Hsla panelBg,
         Hsla surfaceBg,
         Hsla mediaBg,
         Hsla borderColor,
-        Hsla textMuted) =>
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint) =>
         Div()
             .FlexCol()
             .W(320)
             .MinW(200)
             .HFull()
             .Bg(panelBg)
-            .BorderR(0)
-            .P(0)
             .OverflowHidden()
             // Inspector header (matches 38px toolbar height)
             .Child(
@@ -311,7 +414,7 @@ public sealed class TagiumShellView : IRender
                             .JustifyCenter()
                             .TextSize(12)
                             .TextColor(textMuted)
-                            .Child("No file selected"))
+                            .Child(_selectedFile is null ? "No file selected" : Path.GetFileName(_selectedFile.Path)))
                     // Metadata card
                     .Child(
                         Div()
@@ -324,5 +427,40 @@ public sealed class TagiumShellView : IRender
                             .Border(1)
                             .BorderColor(borderColor)
                             .Child(Div().TextSize(11).FontSemiBold().TextColor(textMuted).Child("DETAILS"))
-                            .Child(Div().TextSize(12).TextColor(textMuted).Child("Select a media file to view properties, rating, and tags."))));
+                            .When(_selectedFile is null, d => d.Child(
+                                Div().TextSize(12).TextColor(textMuted).Child("Select a media file to view properties, rating, and tags.")))
+                            .When(_selectedFile is not null, d => d
+                                .Child(Div().TextSize(12).FontSemiBold().Child(Path.GetFileName(_selectedFile!.Path)))
+                                .Child(Div().TextSize(11).TextColor(textMuted).Child(FormatSize(_selectedFile.Size)))
+                                .Child(
+                                    Div()
+                                        .FlexRow()
+                                        .Gap(4)
+                                        .Children(Enumerable.Range(1, 5).Select(star =>
+                                        {
+                                            var filled = (_selectedFile.Rating ?? 0) >= star;
+                                            return Div()
+                                                .Px(6)
+                                                .Py(2)
+                                                .Rounded(4)
+                                                .TextSize(11)
+                                                .When(filled, b => b.Bg(primaryTint).TextColor(primary).FontBold())
+                                                .When(!filled, b => b.Bg(panelBg).TextColor(textMuted))
+                                                .CursorPointer()
+                                                .OnClick(() =>
+                                                {
+                                                    var next = _selectedFile.Rating == star ? (int?)null : star;
+                                                    _filesRepo?.SetRating(_selectedFile.Id, next);
+                                                    _selectedFile.Rating = next;
+                                                })
+                                                .Child(star.ToString());
+                                        }))))));
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024d:0.0} KB";
+        if (bytes < 1024 * 1024 * 1024) return $"{bytes / (1024d * 1024d):0.0} MB";
+        return $"{bytes / (1024d * 1024d * 1024d):0.0} GB";
+    }
 }

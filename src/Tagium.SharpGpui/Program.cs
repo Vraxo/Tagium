@@ -2,6 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using SharpGpui;
 using SharpGpui.SkiaSharp;
+using Tagium.Core;
+using Tagium.Core.Files;
+using Tagium.Core.Library;
+using Tagium.Core.Tags;
 
 namespace Tagium.SharpGpui;
 
@@ -18,7 +22,12 @@ internal static class Program
         {
             var services = new ServiceCollection();
             services.AddLogging(builder => builder.AddSerilog(dispose: true));
+            services.AddTagiumCore();
             using var provider = services.BuildServiceProvider();
+
+            var rootsRepo = provider.GetRequiredService<LibraryRootRepository>();
+            var filesRepo = provider.GetRequiredService<FileRepository>();
+            var tagsRepo = provider.GetRequiredService<TagRepository>();
 
             using var platform = new SilkNetSkiaPlatform();
             using var app = new GpuiApp(platform);
@@ -31,7 +40,7 @@ internal static class Program
                         Width: 1280,
                         Height: 800,
                         Appearance: WindowAppearance.Dark),
-                    _ => new TagiumShellView());
+                    _ => new TagiumShellView(rootsRepo, filesRepo, tagsRepo));
 
                 Log.Information("Launching Tagium SharpGpui window using {Platform}.", platform.Name);
             });
