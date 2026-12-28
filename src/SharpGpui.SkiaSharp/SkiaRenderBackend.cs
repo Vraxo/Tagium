@@ -37,7 +37,7 @@ public sealed class SkiaTextSystem : ITextSystem, IDisposable
         return new SKFont(typeface, fontSize)
         {
             Subpixel = true,
-            Edging = SKFontEdging.SubpixelAntialias
+            Edging = SKFontEdging.Antialias
         };
     }
 
