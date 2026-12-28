@@ -20,12 +20,12 @@ internal static class Program
             services.AddLogging(builder => builder.AddSerilog(dispose: true));
             using var provider = services.BuildServiceProvider();
 
-            using var platform = new HeadlessSkiaPlatform();
+            using var platform = new SilkNetSkiaPlatform();
             using var app = new GpuiApp(platform);
 
             app.Run(gpui =>
             {
-                var window = gpui.OpenWindow(
+                gpui.OpenWindow(
                     new WindowOptions(
                         Title: "Tagium (SharpGpui)",
                         Width: 1280,
@@ -33,13 +33,7 @@ internal static class Program
                         Appearance: WindowAppearance.Dark),
                     _ => new TagiumShellView());
 
-                window.RenderFrame();
-                Log.Information(
-                    "Rendered initial Tagium SharpGpui frame with {Quads} quads, {Shadows} shadows, {TextRuns} text runs using {Backend}.",
-                    window.Scene.Quads.Count,
-                    window.Scene.Shadows.Count,
-                    window.Scene.TextRuns.Count,
-                    window.PlatformWindow.RenderBackend.Name);
+                Log.Information("Launching Tagium SharpGpui window using {Platform}.", platform.Name);
             });
         }
         catch (Exception ex)
