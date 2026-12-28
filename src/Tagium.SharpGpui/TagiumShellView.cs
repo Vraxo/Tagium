@@ -77,8 +77,8 @@ public sealed class TagiumShellView : IRender
 
     private List<FileEntry> GetFilteredFiles() => _activeSection switch
     {
-        "Images" => _allFiles.Where(f => SupportedFormats.IsImage(Path.GetExtension(f.Path))).ToList(),
-        "Videos" => _allFiles.Where(f => SupportedFormats.IsVideo(Path.GetExtension(f.Path))).ToList(),
+        "Images" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Image).ToList(),
+        "Videos" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Video).ToList(),
         "Unrated" => _allFiles.Where(f => f.Rating is null or 0).ToList(),
         "Untagged" => _allFiles.Where(f => f.Tags.Count == 0).ToList(),
         _ => _allFiles
