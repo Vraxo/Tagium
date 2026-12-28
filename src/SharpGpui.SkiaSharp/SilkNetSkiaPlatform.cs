@@ -138,6 +138,10 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
 
         var fb = _window.FramebufferSize;
         _gl.Viewport(0, 0, (uint)Math.Max(1, fb.X), (uint)Math.Max(1, fb.Y));
+        if (Appearance == WindowAppearance.Dark)
+            _gl.ClearColor(0x11 / 255f, 0x11 / 255f, 0x14 / 255f, 1f);
+        else
+            _gl.ClearColor(0xF6 / 255f, 0xF6 / 255f, 0xF9 / 255f, 1f);
         _gl.Clear(ClearBufferMask.ColorBufferBit);
 
         _gl.UseProgram(_program);
