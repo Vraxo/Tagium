@@ -1,7 +1,7 @@
 using SharpGpui;
-using Tagium.Core.Core;
 using Tagium.Core.Files;
 using Tagium.Core.Library;
+using Tagium.Core.Settings;
 using Tagium.Core.Tags;
 using static SharpGpui.Elements;
 
