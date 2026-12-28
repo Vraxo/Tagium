@@ -24,13 +24,14 @@ public sealed class TagiumShellView : IRender
 
     public IElement Render(Window window)
     {
-        var bgBase = _darkTheme ? Hsla.FromHex(0x111114) : Hsla.FromHex(0xF6F6F9);
-        var bgSidebar = _darkTheme ? Hsla.FromHex(0x18181C) : Hsla.FromHex(0xECECF1);
-        var bgSurface = _darkTheme ? Hsla.FromHex(0x202026) : Hsla.FromHex(0xFFFFFF);
-        var border = _darkTheme ? Hsla.FromHex(0x2C2C34) : Hsla.FromHex(0xD8D8E0);
-        var textPrimary = _darkTheme ? Hsla.FromHex(0xF4F4F7) : Hsla.FromHex(0x18181C);
-        var textMuted = _darkTheme ? Hsla.FromHex(0x9A9AA6) : Hsla.FromHex(0x666672);
-        var accent = Hsla.FromHex(0x5E6AD2);
+        // Mirrors src/Tagium.Photino.Blazor/wwwroot/css/app.css dark palette
+        var bgBase = _darkTheme ? Hsla.FromHex(0x181818) : Hsla.FromHex(0xF6F6F9);
+        var bgSidebar = _darkTheme ? Hsla.FromHex(0x202020) : Hsla.FromHex(0xECECF1);
+        var bgSurface = _darkTheme ? Hsla.FromHex(0x2D2D2D) : Hsla.FromHex(0xFFFFFF);
+        var border = _darkTheme ? Hsla.FromHex(0x383838) : Hsla.FromHex(0xD8D8E0);
+        var textPrimary = _darkTheme ? Hsla.FromHex(0xE0E0E0) : Hsla.FromHex(0x18181C);
+        var textMuted = _darkTheme ? Hsla.FromHex(0x9E9E9E) : Hsla.FromHex(0x666672);
+        var accent = Hsla.FromHex(0x42A5F5);
 
         window.BackgroundColor = bgBase;
         window.DefaultTextColor = textPrimary;
