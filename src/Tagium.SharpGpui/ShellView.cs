@@ -11,7 +11,7 @@ namespace Tagium.SharpGpui;
 /// Root Tagium desktop shell view mirroring src/Tagium.Photino.Blazor/AppShell/MainLayout.razor
 /// in layout, dimensions, exact color palette from wwwroot/css/app.css, and live Tagium.Core data.
 /// </summary>
-public sealed class TagiumShellView : IRender
+public sealed class ShellView : IRender
 {
     private readonly LibraryRootRepository? _rootsRepo;
     private readonly FileRepository? _filesRepo;
@@ -27,12 +27,11 @@ public sealed class TagiumShellView : IRender
     private FileStats? _stats;
     private FileEntry? _selectedFile;
 
-    private string _activeSection = "All Media";
-    private string? _activeFolderPath;
-    private Guid? _activeTagId;
-    private string _searchQuery = "";
+    private readonly ShellNavigationState _navigation;
+    private readonly SidebarView _sidebar;
+    private readonly ToolbarView _toolbar;
+
     private bool _searchFocused;
-    private string _viewMode = "Grid";
     private bool _darkTheme = true;
 
     // Panel widths mirror the Blazor settings defaults (Settings.cs):
@@ -46,24 +45,7 @@ public sealed class TagiumShellView : IRender
 
     private const float SplitterWidth = 7;
 
-    private static readonly string[] QuickViews =
-    [
-        "All Media",
-        "Images",
-        "Videos",
-        "Unrated",
-        "Untagged"
-    ];
-
-    private static readonly string[] BottomNav =
-    [
-        "Tag Graph",
-        "Duplicates",
-        "Library Stats",
-        "Settings"
-    ];
-
-    public TagiumShellView(
+    public ShellView(
         LibraryRootRepository? rootsRepo = null,
         FileRepository? filesRepo = null,
         TagRepository? tagsRepo = null,
@@ -75,6 +57,11 @@ public sealed class TagiumShellView : IRender
         _tagsRepo = tagsRepo;
         _fileTagsRepo = fileTagsRepo;
         _settingsManager = settingsManager;
+        _navigation = new ShellNavigationState();
+        _sidebar = new SidebarView(filesRepo, settingsManager, _navigation);
+        _toolbar = new ToolbarView(settingsManager, _navigation);
+        _navigation.Navigated += OnNavigationChanged;
+        _sidebar.TagSearchActivated += OnTagSearchActivated;
 
         if (settingsManager is not null)
         {
@@ -89,8 +76,16 @@ public sealed class TagiumShellView : IRender
     {
         try
         {
+            var settings = _settingsManager?.Current;
             _roots = _rootsRepo?.GetAll() ?? [];
-            _allFiles = _filesRepo?.GetFilesWithTags(SortBy.Name, SortDirection.Asc) ?? [];
+            // Keep missing files in the loaded set so the Blazor "Missing Files"
+            // sidebar filter can show them; the normal file query excludes them below.
+            _allFiles = _filesRepo?.GetFilesWithTags(
+                settings?.FileSortBy ?? SortBy.DateAdded,
+                settings?.FileSortDirection ?? SortDirection.Desc,
+                includeMissing: true) ?? [];
+            // TagSidebar itself uses Library.GetTags(), whose repository default is
+            // name ascending; TagManager ordering is a separate concern.
             _tags = _tagsRepo?.GetAll() ?? [];
             // Duplicate groups and library-wide stats are expensive full-library
             // aggregates; load them lazily when their views are first opened
@@ -112,6 +107,8 @@ public sealed class TagiumShellView : IRender
             _stats = null;
             _toolDataLoaded = false;
         }
+
+        _sidebar.RefreshData(_roots, _tags);
     }
 
     private bool _toolDataLoaded;
@@ -141,42 +138,58 @@ public sealed class TagiumShellView : IRender
 
     public void HandleKeyDown(Window window, KeyDownEvent evt)
     {
-        if (!_searchFocused) return;
+        if (_sidebar.HandleTagSearchKeyDown(window, evt))
+        {
+            return;
+        }
+
+        if (!_searchFocused)
+        {
+            return;
+        }
 
         var key = evt.Keystroke.Key;
         if (key == "Escape")
         {
-            _searchQuery = "";
+            _navigation.ClearSearch();
             _searchFocused = false;
             window.Refresh();
             return;
         }
+
         if (key == "Backspace")
         {
-            if (_searchQuery.Length > 0)
-            {
-                _searchQuery = _searchQuery[..^1];
-                window.Refresh();
-            }
-            return;
-        }
-        if (key == "Space")
-        {
-            _searchQuery += " ";
+            _navigation.BackspaceSearch();
             window.Refresh();
             return;
         }
+
+        if (key == "Space")
+        {
+            _navigation.AppendSearch(" ");
+            window.Refresh();
+            return;
+        }
+
         if (key.Length == 1)
         {
             var ch = evt.Keystroke.Modifiers.Shift ? key : key.ToLowerInvariant();
-            _searchQuery += ch;
+            _navigation.AppendSearch(ch);
             window.Refresh();
         }
     }
 
+    private void OnNavigationChanged()
+    {
+        _searchFocused = false;
+        _sidebar.ClearTagSearchFocus();
+    }
+
+    private void OnTagSearchActivated() => _searchFocused = false;
+
     private List<FileEntry> GetFilteredFiles()
     {
-        IEnumerable<FileEntry> query = _activeSection switch
+        IEnumerable<FileEntry> query = _navigation.ActiveSection switch
         {
             "Images" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Image),
             "Videos" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Video),
@@ -185,24 +198,38 @@ public sealed class TagiumShellView : IRender
             _ => _allFiles
         };
 
-        if (!string.IsNullOrEmpty(_activeFolderPath))
+        // The repository includes missing rows so the missing-files filter can show them.
+        query = query.Where(f => _navigation.MissingOnly ? f.IsMissing : !f.IsMissing);
+
+        if (!string.IsNullOrEmpty(_navigation.ActiveFolderPath))
         {
-            query = query.Where(f => f.Path.StartsWith(_activeFolderPath, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(f => f.Path.StartsWith(
+                _navigation.ActiveFolderPath,
+                StringComparison.OrdinalIgnoreCase));
         }
 
-        if (_activeTagId.HasValue)
+        if (_navigation.ActiveTagId.HasValue)
         {
-            var tagId = _activeTagId.Value;
+            var tagId = _navigation.ActiveTagId.Value;
             query = query.Where(f => f.Tags.Any(t => t.Id == tagId));
         }
 
-        if (!string.IsNullOrWhiteSpace(_searchQuery))
+        if (!string.IsNullOrWhiteSpace(_navigation.SearchQuery))
         {
-            var term = _searchQuery.Trim();
-            query = query.Where(f =>
-                f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                f.Path.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                f.Tags.Any(t => t.Name.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            var term = _navigation.SearchQuery.Trim();
+            if (term.StartsWith("tag:", StringComparison.OrdinalIgnoreCase))
+            {
+                var tagName = term[4..];
+                query = query.Where(f => f.Tags.Any(t =>
+                    t.Name.Equals(tagName, StringComparison.OrdinalIgnoreCase)));
+            }
+            else
+            {
+                query = query.Where(f =>
+                    f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    f.Path.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    f.Tags.Any(t => t.Name.Contains(term, StringComparison.OrdinalIgnoreCase)));
+            }
         }
 
         return query.ToList();
@@ -241,8 +268,9 @@ public sealed class TagiumShellView : IRender
             .TextColor(textColor)
             .OverflowHidden()
             // 1. Left sidebar-panel (resizable, --panel-bg)
-            .Child(BuildSidebar(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
-            .Child(BuildSplitter(left: true, borderColor, primary))
+            .When(!_toolbar.IsLeftSidebarCollapsed, d => d
+                .Child(_sidebar.Render(_sidebarWidth, _darkTheme, panelBg, surfaceBg, bgColor, borderColor, textColor, textMuted, primary, primaryTint))
+                .Child(BuildSplitter(left: true, borderColor, primary)))
             // 2. Center content-panel (flex: 1, --bg-color)
             .Child(BuildContentPanel(window, filtered, bgColor, panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))
             .Child(BuildSplitter(left: false, borderColor, primary))
@@ -260,7 +288,6 @@ public sealed class TagiumShellView : IRender
             .FlexRow()
             .W(SplitterWidth)
             .HFull()
-            .JustifyCenter()
             .CursorColResize()
             .OnDrag(evt => ApplySplitterDrag(left, evt.Position.X))
             .OnDragEnd(_ =>
@@ -315,140 +342,6 @@ public sealed class TagiumShellView : IRender
         });
     }
 
-    private Div BuildSidebar(
-        Hsla panelBg,
-        Hsla surfaceBg,
-        Hsla borderColor,
-        Hsla textMuted,
-        Hsla primary,
-        Hsla primaryTint) =>
-        Div()
-            .FlexCol()
-            .W(_sidebarWidth)
-            .MinW(150)
-            .HFull()
-            .Bg(panelBg)
-            .BorderR(1)
-            .BorderColor(borderColor)
-            .P(12)
-            .Gap(4)
-            .OverflowHidden()
-            // Brand / header
-            .Child(
-                Div()
-                    .FlexRow()
-                    .ItemsCenter()
-                    .JustifyBetween()
-                    .Px(4)
-                    .Py(6)
-                    .Child(Div().TextSize(15).FontBold().Child("Tagium"))
-                    .Child(
-                        Div()
-                            .Px(8)
-                            .Py(3)
-                            .Rounded(5)
-                            .Bg(surfaceBg)
-                            .Border(1)
-                            .BorderColor(borderColor)
-                            .TextSize(11)
-                            .TextColor(textMuted)
-                            .CursorPointer()
-                            .OnClick(() => _darkTheme = !_darkTheme)
-                            .Child(_darkTheme ? "Light" : "Dark")))
-            // Library section
-            .Child(
-                Div()
-                    .Px(6)
-                    .Py(6)
-                    .TextSize(11)
-                    .FontSemiBold()
-                    .TextColor(textMuted)
-                    .Child("LIBRARY"))
-            .Children(QuickViews.Select(item => BuildNavRow(item, textMuted, primary, primaryTint)))
-            // Folders section
-            .Child(
-                Div()
-                    .Px(6)
-                    .Py(8)
-                    .TextSize(11)
-                    .FontSemiBold()
-                    .TextColor(textMuted)
-                    .Child($"FOLDERS ({_roots.Count})"))
-            .When(_roots.Count == 0, d => d.Child(
-                Div()
-                    .Px(8)
-                    .Py(6)
-                    .TextSize(12)
-                    .TextColor(textMuted)
-                    .Child("No folders added")))
-            .When(_roots.Count > 0, d => d.Children(_roots.Take(8).Select(root =>
-            {
-                var isActive = string.Equals(_activeFolderPath, root.Path, StringComparison.OrdinalIgnoreCase);
-                return Div()
-                    .Px(8)
-                    .Py(5)
-                    .Rounded(5)
-                    .TextSize(12)
-                    .When(isActive, r => r.Bg(primaryTint).TextColor(primary).FontSemiBold())
-                    .When(!isActive, r => r.TextColor(textMuted))
-                    .CursorPointer()
-                    .OnClick(() => _activeFolderPath = isActive ? null : root.Path)
-                    .Child(Path.GetFileName(root.Path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
-                        ? name
-                        : root.Path);
-            })))
-            // Tags summary + interactive filter list
-            .Child(
-                Div()
-                    .Px(6)
-                    .Py(8)
-                    .TextSize(11)
-                    .FontSemiBold()
-                    .TextColor(textMuted)
-                    .Child($"TAGS ({_tags.Count})"))
-            .When(_tags.Count > 0, d => d.Children(_tags.Take(8).Select(tag =>
-            {
-                var isActive = _activeTagId == tag.Id;
-                return Div()
-                    .Px(8)
-                    .Py(4)
-                    .Rounded(5)
-                    .TextSize(12)
-                    .When(isActive, r => r.Bg(primaryTint).TextColor(primary).FontSemiBold())
-                    .When(!isActive, r => r.TextColor(textMuted))
-                    .CursorPointer()
-                    .OnClick(() => _activeTagId = isActive ? null : tag.Id)
-                    .Child($"# {tag.Name}");
-            })))
-            // Spacer
-            .Child(Div().FlexGrow())
-            // Tools / bottom nav
-            .Child(
-                Div()
-                    .BorderT(1)
-                    .BorderColor(borderColor)
-                    .Py(6)
-                    .FlexCol()
-                    .Gap(2)
-                    .Children(BottomNav.Select(item => BuildNavRow(item, textMuted, primary, primaryTint))));
-
-    private Div BuildNavRow(string label, Hsla textMuted, Hsla primary, Hsla primaryTint)
-    {
-        var isActive = _activeSection == label;
-        return Div()
-            .FlexRow()
-            .ItemsCenter()
-            .Px(8)
-            .Py(6)
-            .Rounded(6)
-            .TextSize(13)
-            .When(isActive, d => d.Bg(primaryTint).TextColor(primary).FontSemiBold())
-            .When(!isActive, d => d.TextColor(textMuted))
-            .CursorPointer()
-            .OnClick(() => _activeSection = label)
-            .Child(label);
-    }
-
     private Div BuildContentPanel(
         Window window,
         List<FileEntry> filtered,
@@ -459,8 +352,10 @@ public sealed class TagiumShellView : IRender
         Hsla borderColor,
         Hsla textMuted,
         Hsla primary,
-        Hsla primaryTint) =>
-        Div()
+        Hsla primaryTint)
+    {
+        var searchQuery = _navigation.SearchQuery;
+        return Div()
             .FlexCol()
             .FlexGrow()
             .MinW(320)
@@ -480,6 +375,13 @@ public sealed class TagiumShellView : IRender
                     .BorderB(1)
                     .BorderColor(borderColor)
                     .Gap(8)
+                    .When(_sidebar.ActiveInterfaceStyle == InterfaceStyle.Classic, d => d.Child(
+                        _toolbar.BuildClassicWorkspaceSwitcher(
+                            bgColor,
+                            surfaceBg,
+                            borderColor,
+                            window.DefaultTextColor,
+                            textMuted)))
                     .Child(
                         Div()
                             .FlexRow()
@@ -493,19 +395,28 @@ public sealed class TagiumShellView : IRender
                             .When(_searchFocused, d => d.BorderColor(primary))
                             .When(!_searchFocused, d => d.BorderColor(borderColor))
                             .TextSize(12)
-                            .When(string.IsNullOrEmpty(_searchQuery), d => d.TextColor(textMuted))
+                            .When(string.IsNullOrEmpty(searchQuery), d => d.TextColor(textMuted))
                             .CursorPointer()
-                            .OnClick(() => _searchFocused = true)
-                            .Child(string.IsNullOrEmpty(_searchQuery)
+                            .OnClick(() =>
+                            {
+                                _searchFocused = true;
+                                _sidebar.ClearTagSearchFocus();
+                            })
+                            .Child(string.IsNullOrEmpty(searchQuery)
                                 ? (_searchFocused ? "|" : "Search tags, files, ratings...")
-                                : (_searchFocused ? $"{_searchQuery}|" : _searchQuery)))
+                                : (_searchFocused ? $"{searchQuery}|" : searchQuery)))
                     .Child(
                         Div()
                             .FlexRow()
                             .ItemsCenter()
                             .Gap(4)
-                            .Child(BuildToolbarToggle("Grid", surfaceBg, borderColor, textMuted, primary, primaryTint))
-                            .Child(BuildToolbarToggle("List", surfaceBg, borderColor, textMuted, primary, primaryTint))))
+                            .Child(_toolbar.BuildLeftSidebarToggle(borderColor, textMuted, primary, primaryTint))
+                            .Child(_toolbar.BuildViewModeToggle("Grid", surfaceBg, borderColor, textMuted, primary, primaryTint))
+                            .Child(_toolbar.BuildViewModeToggle("List", surfaceBg, borderColor, textMuted, primary, primaryTint))
+                            .Child(_toolbar.BuildToolsToggle(borderColor, textMuted, primary, primaryTint))))
+            // Optional GPUI commands retained outside the Blazor-matched sidebar.
+            .When(_toolbar.IsToolsMenuOpen, d => d.Child(
+                _toolbar.BuildToolsMenu(panelBg, borderColor, textMuted, primary, primaryTint)))
             // view-container
             .Child(BuildViewContainer(filtered, panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))
             // StatusBar (26px)
@@ -524,8 +435,9 @@ public sealed class TagiumShellView : IRender
                     .TextColor(textMuted)
                     .Child(StatusText(filtered))
                     .Child($"SharpGpui · {window.PlatformWindow.RenderBackend.Name}"));
+    }
 
-    private string StatusText(List<FileEntry> filtered) => _activeSection switch
+    private string StatusText(List<FileEntry> filtered) => _navigation.ActiveSection switch
     {
         "Duplicates" => $"{_duplicateGroups.Count} duplicate group(s)",
         "Library Stats" => _stats is null ? "No stats available" : $"{_stats.TotalFiles} files | {_stats.PresentFiles} present",
@@ -542,7 +454,7 @@ public sealed class TagiumShellView : IRender
         Hsla borderColor,
         Hsla textMuted,
         Hsla primary,
-        Hsla primaryTint) => _activeSection switch
+        Hsla primaryTint) => _navigation.ActiveSection switch
     {
         "Duplicates" => BuildDuplicatesView(surfaceBg, borderColor, textMuted, primary, primaryTint),
         "Library Stats" => BuildStatsView(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint),
@@ -550,7 +462,7 @@ public sealed class TagiumShellView : IRender
         "Settings" => BuildSettingsView(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint),
         _ => filtered.Count == 0
             ? BuildEmptyView(textMuted)
-            : _viewMode == "Grid"
+            : _toolbar.ViewMode == "Grid"
                 ? BuildGridView(filtered, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint)
                 : BuildListView(filtered, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint)
     };
@@ -566,12 +478,12 @@ public sealed class TagiumShellView : IRender
             .P(24)
             .OverflowScroll()
             .ScrollKey("library")
-            .Child(Div().TextSize(16).FontSemiBold().Child(_activeSection))
+            .Child(Div().TextSize(16).FontSemiBold().Child(_navigation.ActiveSection))
             .Child(
                 Div()
                     .TextSize(13)
                     .TextColor(textMuted)
-                    .Child($"Showing {_viewMode.ToLowerInvariant()} view — add library folders in Settings to index media."));
+                    .Child($"Showing {_toolbar.ViewMode.ToLowerInvariant()} view — add library folders in Settings to index media."));
 
     private Div BuildGridView(
         List<FileEntry> filtered,
@@ -784,7 +696,7 @@ public sealed class TagiumShellView : IRender
                         .OnClick(() =>
                         {
                             _selectedFile = captured;
-                            _activeSection = "All Media";
+                            _navigation.SetActiveSection("All Media", AppView.Files);
                         })
                         .Child(Div().Child(Truncate(captured.Name, 56)))
                         .Child(Div().TextSize(11).TextColor(textMuted).Child(FormatSize(captured.Size))));
@@ -907,7 +819,7 @@ public sealed class TagiumShellView : IRender
         foreach (var tag in _tags.OrderByDescending(t => t.FileCount).Take(60))
         {
             var captured = tag;
-            var isActive = _activeTagId == tag.Id;
+            var isActive = _navigation.ActiveTagId == tag.Id;
             view.Child(
                 Div()
                     .FlexRow()
@@ -924,8 +836,14 @@ public sealed class TagiumShellView : IRender
                     .CursorPointer()
                     .OnClick(() =>
                     {
-                        _activeTagId = _activeTagId == captured.Id ? null : captured.Id;
-                        _activeSection = "All Media";
+                        if (_navigation.ActiveTagId == captured.Id)
+                        {
+                            _navigation.ShowAllFiles();
+                        }
+                        else
+                        {
+                            _navigation.SelectTag(captured);
+                        }
                     })
                     .Child(Div().Child(tag.Category is { Length: > 0 } cat ? $"# {tag.Name}  ({cat})" : $"# {tag.Name}"))
                     .Child(Div().TextSize(11).TextColor(textMuted).Child($"{tag.FileCount} file(s)")));
@@ -1162,28 +1080,6 @@ public sealed class TagiumShellView : IRender
 
     private static string Truncate(string text, int maxChars) =>
         text.Length <= maxChars ? text : $"{text[..(maxChars - 1)]}...";
-
-    private Div BuildToolbarToggle(
-        string mode,
-        Hsla surfaceBg,
-        Hsla borderColor,
-        Hsla textMuted,
-        Hsla primary,
-        Hsla primaryTint)
-    {
-        var active = _viewMode == mode;
-        return Div()
-            .Px(8)
-            .Py(3)
-            .Rounded(5)
-            .TextSize(11)
-            .Border(1)
-            .When(active, d => d.Bg(primaryTint).BorderColor(primary).TextColor(primary).FontSemiBold())
-            .When(!active, d => d.Bg(surfaceBg).BorderColor(borderColor).TextColor(textMuted))
-            .CursorPointer()
-            .OnClick(() => _viewMode = mode)
-            .Child(mode);
-    }
 
     private Div BuildInspectorPanel(
         Hsla panelBg,

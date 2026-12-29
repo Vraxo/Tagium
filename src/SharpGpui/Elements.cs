@@ -446,6 +446,10 @@ public static class DivExtensions
     public static Div P(this Div d, float px) { d.Style.Padding = Edges<float>.All(px); return d; }
     public static Div Px(this Div d, float px) { var p = d.Style.Padding; d.Style.Padding = p with { Left = px, Right = px }; return d; }
     public static Div Py(this Div d, float px) { var p = d.Style.Padding; d.Style.Padding = p with { Top = px, Bottom = px }; return d; }
+    public static Div PL(this Div d, float px) { var p = d.Style.Padding; d.Style.Padding = p with { Left = px }; return d; }
+    public static Div PR(this Div d, float px) { var p = d.Style.Padding; d.Style.Padding = p with { Right = px }; return d; }
+    public static Div PT(this Div d, float px) { var p = d.Style.Padding; d.Style.Padding = p with { Top = px }; return d; }
+    public static Div PB(this Div d, float px) { var p = d.Style.Padding; d.Style.Padding = p with { Bottom = px }; return d; }
 
     public static Div Bg(this Div d, Hsla color) { d.Style.Background = color; return d; }
     public static Div Bg(this Div d, uint hex, float alpha = 1f) { d.Style.Background = Hsla.FromHex(hex, alpha); return d; }

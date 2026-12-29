@@ -36,7 +36,7 @@ internal static class Program
 
             app.Run(gpui =>
             {
-                var shell = new TagiumShellView(rootsRepo, filesRepo, tagsRepo, fileTagsRepo, settingsManager);
+                var shell = new ShellView(rootsRepo, filesRepo, tagsRepo, fileTagsRepo, settingsManager);
                 gpui.OnKeyDown(shell.HandleKeyDown);
 
                 gpui.OpenWindow(
