@@ -16,10 +16,14 @@ public sealed class TagiumShellView : IRender
     private readonly LibraryRootRepository? _rootsRepo;
     private readonly FileRepository? _filesRepo;
     private readonly TagRepository? _tagsRepo;
+    private readonly FileTagRepository? _fileTagsRepo;
 
     private List<LibraryRoot> _roots = [];
     private List<FileEntry> _allFiles = [];
     private List<Tag> _tags = [];
+    private List<List<FileEntry>> _duplicateGroups = [];
+    private List<ExtensionStat> _extensionStats = [];
+    private FileStats? _stats;
     private FileEntry? _selectedFile;
 
     private string _activeSection = "All Media";
@@ -50,11 +54,13 @@ public sealed class TagiumShellView : IRender
     public TagiumShellView(
         LibraryRootRepository? rootsRepo = null,
         FileRepository? filesRepo = null,
-        TagRepository? tagsRepo = null)
+        TagRepository? tagsRepo = null,
+        FileTagRepository? fileTagsRepo = null)
     {
         _rootsRepo = rootsRepo;
         _filesRepo = filesRepo;
         _tagsRepo = tagsRepo;
+        _fileTagsRepo = fileTagsRepo;
         RefreshLibraryData();
     }
 
@@ -65,6 +71,9 @@ public sealed class TagiumShellView : IRender
             _roots = _rootsRepo?.GetAll() ?? [];
             _allFiles = _filesRepo?.GetFilesWithTags(SortBy.Name, SortDirection.Asc) ?? [];
             _tags = _tagsRepo?.GetAll() ?? [];
+            _duplicateGroups = _filesRepo?.GetDuplicateGroups() ?? [];
+            _extensionStats = _filesRepo?.GetExtensionStats() ?? [];
+            _stats = _filesRepo?.GetFileStats();
             if (_selectedFile is not null)
             {
                 _selectedFile = _allFiles.FirstOrDefault(f => f.Id == _selectedFile.Id);
@@ -76,6 +85,9 @@ public sealed class TagiumShellView : IRender
             _roots = [];
             _allFiles = [];
             _tags = [];
+            _duplicateGroups = [];
+            _extensionStats = [];
+            _stats = null;
         }
     }
 
@@ -175,7 +187,7 @@ public sealed class TagiumShellView : IRender
             // 1. Left sidebar-panel (220px, --panel-bg)
             .Child(BuildSidebar(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
             // 2. Center content-panel (flex: 1, --bg-color)
-            .Child(BuildContentPanel(window, filtered, bgColor, panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
+            .Child(BuildContentPanel(window, filtered, bgColor, panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))
             // 3. Right inspector-panel (320px, --panel-bg)
             .Child(BuildInspectorPanel(panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint));
     }
@@ -320,6 +332,7 @@ public sealed class TagiumShellView : IRender
         Hsla bgColor,
         Hsla panelBg,
         Hsla surfaceBg,
+        Hsla mediaBg,
         Hsla borderColor,
         Hsla textMuted,
         Hsla primary,
@@ -371,49 +384,7 @@ public sealed class TagiumShellView : IRender
                             .Child(BuildToolbarToggle("Grid", surfaceBg, borderColor, textMuted, primary, primaryTint))
                             .Child(BuildToolbarToggle("List", surfaceBg, borderColor, textMuted, primary, primaryTint))))
             // view-container
-            .Child(
-                filtered.Count == 0
-                    ? Div()
-                        .FlexCol()
-                        .FlexGrow()
-                        .WFull()
-                        .ItemsCenter()
-                        .JustifyCenter()
-                        .Gap(8)
-                        .P(24)
-                        .OverflowScroll()
-                        .Child(Div().TextSize(16).FontSemiBold().Child(_activeSection))
-                        .Child(
-                            Div()
-                                .TextSize(13)
-                                .TextColor(textMuted)
-                                .Child($"Showing {_viewMode.ToLowerInvariant()} view — add library folders in Settings to index media."))
-                    : Div()
-                        .FlexCol()
-                        .FlexGrow()
-                        .WFull()
-                        .Gap(6)
-                        .P(12)
-                        .OverflowScroll()
-                        .Children(filtered.Take(40).Select(file =>
-                        {
-                            var isSelected = _selectedFile?.Id == file.Id;
-                            return Div()
-                                .FlexRow()
-                                .ItemsCenter()
-                                .JustifyBetween()
-                                .WFull()
-                                .Px(12)
-                                .Py(8)
-                                .Rounded(6)
-                                .Border(1)
-                                .When(isSelected, d => d.Bg(primaryTint).BorderColor(primary))
-                                .When(!isSelected, d => d.Bg(surfaceBg).BorderColor(borderColor))
-                                .CursorPointer()
-                                .OnClick(() => _selectedFile = file)
-                                .Child(Div().TextSize(13).Child(Path.GetFileName(file.Path)))
-                                .Child(Div().TextSize(11).TextColor(textMuted).Child(FormatSize(file.Size)));
-                        })))
+            .Child(BuildViewContainer(filtered, panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))
             // StatusBar (26px)
             .Child(
                 Div()
@@ -428,8 +399,642 @@ public sealed class TagiumShellView : IRender
                     .BorderColor(borderColor)
                     .TextSize(11)
                     .TextColor(textMuted)
-                    .Child($"{filtered.Count} items")
+                    .Child(StatusText(filtered))
                     .Child($"SharpGpui · {window.PlatformWindow.RenderBackend.Name}"));
+
+    private string StatusText(List<FileEntry> filtered) => _activeSection switch
+    {
+        "Duplicates" => $"{_duplicateGroups.Count} duplicate group(s)",
+        "Library Stats" => _stats is null ? "No stats available" : $"{_stats.TotalFiles} files | {_stats.PresentFiles} present",
+        "Tag Graph" => $"{_tags.Count} tags",
+        "Settings" => $"{_roots.Count} library root(s)",
+        _ => $"{filtered.Count} items"
+    };
+
+    private Div BuildViewContainer(
+        List<FileEntry> filtered,
+        Hsla panelBg,
+        Hsla surfaceBg,
+        Hsla mediaBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint) => _activeSection switch
+    {
+        "Duplicates" => BuildDuplicatesView(surfaceBg, borderColor, textMuted, primary, primaryTint),
+        "Library Stats" => BuildStatsView(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint),
+        "Tag Graph" => BuildTagGraphView(surfaceBg, borderColor, textMuted, primary, primaryTint),
+        "Settings" => BuildSettingsView(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint),
+        _ => filtered.Count == 0
+            ? BuildEmptyView(textMuted)
+            : _viewMode == "Grid"
+                ? BuildGridView(filtered, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint)
+                : BuildListView(filtered, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint)
+    };
+
+    private Div BuildEmptyView(Hsla textMuted) =>
+        Div()
+            .FlexCol()
+            .FlexGrow()
+            .WFull()
+            .ItemsCenter()
+            .JustifyCenter()
+            .Gap(8)
+            .P(24)
+            .OverflowScroll()
+            .Child(Div().TextSize(16).FontSemiBold().Child(_activeSection))
+            .Child(
+                Div()
+                    .TextSize(13)
+                    .TextColor(textMuted)
+                    .Child($"Showing {_viewMode.ToLowerInvariant()} view — add library folders in Settings to index media."));
+
+    private Div BuildGridView(
+        List<FileEntry> filtered,
+        Hsla surfaceBg,
+        Hsla mediaBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll();
+        var files = filtered.Take(48).ToList();
+        for (var i = 0; i < files.Count; i += 4)
+        {
+            view.Child(
+                Div()
+                    .FlexRow()
+                    .Gap(10)
+                    .WFull()
+                    .Children(files.Skip(i).Take(4).Select(file =>
+                        BuildFileTile(file, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))));
+        }
+        return view;
+    }
+
+    private Div BuildFileTile(
+        FileEntry file,
+        Hsla surfaceBg,
+        Hsla mediaBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var isSelected = _selectedFile?.Id == file.Id;
+        Div preview;
+        if (IsImageFile(file))
+        {
+            var img = Img(file.Path);
+            img.Style.Width = Length.Px(174);
+            img.Style.Height = Length.Px(110);
+            preview = Div().WFull().H(110).Bg(mediaBg).Child(img);
+        }
+        else
+        {
+            preview = Div()
+                .FlexCol()
+                .WFull()
+                .H(110)
+                .Bg(mediaBg)
+                .ItemsCenter()
+                .JustifyCenter()
+                .TextSize(12)
+                .FontSemiBold()
+                .TextColor(textMuted)
+                .Child(KindLabel(file));
+        }
+
+        return Div()
+            .FlexCol()
+            .W(176)
+            .Rounded(6)
+            .Border(1)
+            .When(isSelected, d => d.Bg(primaryTint).BorderColor(primary))
+            .When(!isSelected, d => d.Bg(surfaceBg).BorderColor(borderColor))
+            .OverflowHidden()
+            .CursorPointer()
+            .OnClick(() => _selectedFile = file)
+            .Child(preview)
+            .Child(
+                Div()
+                    .FlexCol()
+                    .WFull()
+                    .Px(8)
+                    .Py(6)
+                    .Gap(2)
+                    .Child(Div().TextSize(12).FontSemiBold().Child(Truncate(file.Name, 26)))
+                    .Child(Div().TextSize(11).TextColor(textMuted).Child(
+                        file.Rating is > 0
+                            ? $"{FormatSize(file.Size)} | Rating {file.Rating}/5"
+                            : FormatSize(file.Size))));
+    }
+
+    private Div BuildListView(
+        List<FileEntry> filtered,
+        Hsla surfaceBg,
+        Hsla mediaBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint) =>
+        Div()
+            .FlexCol()
+            .FlexGrow()
+            .WFull()
+            .Gap(6)
+            .P(12)
+            .OverflowScroll()
+            .Children(filtered.Take(40).Select(file =>
+                BuildFileRow(file, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint)));
+
+    private Div BuildFileRow(
+        FileEntry file,
+        Hsla surfaceBg,
+        Hsla mediaBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var isSelected = _selectedFile?.Id == file.Id;
+        Div thumb;
+        if (IsImageFile(file))
+        {
+            var img = Img(file.Path);
+            img.Style.Width = Length.Px(56);
+            img.Style.Height = Length.Px(40);
+            thumb = Div().W(56).H(40).Rounded(4).Bg(mediaBg).OverflowHidden().Child(img);
+        }
+        else
+        {
+            thumb = Div()
+                .FlexCol()
+                .W(56)
+                .H(40)
+                .Rounded(4)
+                .Bg(mediaBg)
+                .ItemsCenter()
+                .JustifyCenter()
+                .TextSize(10)
+                .FontSemiBold()
+                .TextColor(textMuted)
+                .Child(KindLabel(file));
+        }
+
+        var subtitle = $"{FormatSize(file.Size)} | {file.Tags.Count} tag(s)";
+        if (file.Rating is > 0)
+        {
+            subtitle += $" | Rating {file.Rating}/5";
+        }
+
+        return Div()
+            .FlexRow()
+            .ItemsCenter()
+            .WFull()
+            .Px(10)
+            .Py(6)
+            .Gap(10)
+            .Rounded(6)
+            .Border(1)
+            .When(isSelected, d => d.Bg(primaryTint).BorderColor(primary))
+            .When(!isSelected, d => d.Bg(surfaceBg).BorderColor(borderColor))
+            .CursorPointer()
+            .OnClick(() => _selectedFile = file)
+            .Child(thumb)
+            .Child(
+                Div()
+                    .FlexCol()
+                    .FlexGrow()
+                    .Gap(2)
+                    .Child(Div().TextSize(13).Child(Truncate(file.Name, 64)))
+                    .Child(Div().TextSize(11).TextColor(textMuted).Child(subtitle)));
+    }
+
+    private Div BuildDuplicatesView(
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll();
+        var totalFiles = _duplicateGroups.Sum(g => g.Count);
+        view.Child(Div().TextSize(13).TextColor(textMuted).Child(
+            $"{_duplicateGroups.Count} duplicate group(s), {totalFiles} file(s) total:"));
+
+        if (_duplicateGroups.Count == 0)
+        {
+            view.Child(Div().TextSize(13).TextColor(textMuted).Child("No duplicate groups found."));
+            return view;
+        }
+
+        foreach (var group in _duplicateGroups.Take(20))
+        {
+            var card = Div()
+                .FlexCol()
+                .WFull()
+                .Gap(4)
+                .P(10)
+                .Rounded(6)
+                .Bg(surfaceBg)
+                .Border(1)
+                .BorderColor(borderColor);
+            foreach (var file in group)
+            {
+                var captured = file;
+                card.Child(
+                    Div()
+                        .FlexRow()
+                        .ItemsCenter()
+                        .JustifyBetween()
+                        .WFull()
+                        .Px(8)
+                        .Py(5)
+                        .Rounded(4)
+                        .TextSize(12)
+                        .CursorPointer()
+                        .OnClick(() =>
+                        {
+                            _selectedFile = captured;
+                            _activeSection = "All Media";
+                        })
+                        .Child(Div().Child(Truncate(captured.Name, 56)))
+                        .Child(Div().TextSize(11).TextColor(textMuted).Child(FormatSize(captured.Size))));
+            }
+            view.Child(card);
+        }
+        return view;
+    }
+
+    private Div BuildStatsView(
+        Hsla panelBg,
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll();
+        view.Child(
+            Div()
+                .FlexRow()
+                .ItemsCenter()
+                .JustifyBetween()
+                .WFull()
+                .Child(Div().TextSize(16).FontSemiBold().Child("Library Stats"))
+                .Child(
+                    Div()
+                        .Px(8)
+                        .Py(3)
+                        .Rounded(5)
+                        .Bg(surfaceBg)
+                        .Border(1)
+                        .BorderColor(borderColor)
+                        .TextSize(11)
+                        .TextColor(textMuted)
+                        .CursorPointer()
+                        .OnClick(() => RefreshLibraryData())
+                        .Child("Refresh")));
+
+        if (_stats is null)
+        {
+            view.Child(Div().TextSize(13).TextColor(textMuted).Child("No stats available."));
+            return view;
+        }
+
+        var cards = new List<(string Value, string Label)>
+        {
+            (_stats.TotalFiles.ToString(), "Total files"),
+            (_stats.PresentFiles.ToString(), "Present"),
+            (_stats.MissingFiles.ToString(), "Missing"),
+            (FormatSize(_stats.TotalSizeBytes), "Total size"),
+            (_stats.HashedFiles.ToString(), "Content-hashed"),
+            (_stats.DuplicateGroups.ToString(), $"Duplicate groups ({_stats.DuplicateFiles} files)"),
+            (_tags.Count.ToString(), "Tags"),
+            (_roots.Count.ToString(), "Library roots")
+        };
+
+        foreach (var row in cards.Chunk(3))
+        {
+            view.Child(
+                Div()
+                    .FlexRow()
+                    .Gap(10)
+                    .WFull()
+                    .Children(row.Select(card => BuildStatCard(card.Value, card.Label, surfaceBg, borderColor, textMuted))));
+        }
+
+        view.Child(Div().TextSize(14).FontSemiBold().Py(4).Child("Files by extension"));
+        foreach (var ext in _extensionStats.Take(30))
+        {
+            view.Child(
+                Div()
+                    .FlexRow()
+                    .ItemsCenter()
+                    .JustifyBetween()
+                    .WFull()
+                    .Px(4)
+                    .Py(6)
+                    .BorderB(1)
+                    .BorderColor(borderColor)
+                    .TextSize(12)
+                    .Child(Div().FontSemiBold().Child(string.IsNullOrEmpty(ext.Extension) ? "(none)" : ext.Extension))
+                    .Child(Div().TextColor(textMuted).Child($"{ext.FileCount} files | {FormatSize(ext.SizeBytes)}")));
+        }
+        return view;
+    }
+
+    private static Div BuildStatCard(string value, string label, Hsla surfaceBg, Hsla borderColor, Hsla textMuted) =>
+        Div()
+            .FlexCol()
+            .W(190)
+            .P(12)
+            .Gap(2)
+            .Rounded(6)
+            .Bg(surfaceBg)
+            .Border(1)
+            .BorderColor(borderColor)
+            .Child(Div().TextSize(18).FontBold().Child(value))
+            .Child(Div().TextSize(11).TextColor(textMuted).Child(label));
+
+    private Div BuildTagGraphView(
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(6).P(12).OverflowScroll();
+        view.Child(Div().TextSize(16).FontSemiBold().Child("Tag Graph"));
+        view.Child(Div().TextSize(12).TextColor(textMuted).Child(
+            $"{_tags.Count} tag(s) — click a tag to filter the library."));
+
+        if (_tags.Count == 0)
+        {
+            view.Child(Div().TextSize(13).TextColor(textMuted).Child("No tags yet."));
+            return view;
+        }
+
+        foreach (var tag in _tags.OrderByDescending(t => t.FileCount).Take(60))
+        {
+            var captured = tag;
+            var isActive = _activeTagId == tag.Id;
+            view.Child(
+                Div()
+                    .FlexRow()
+                    .ItemsCenter()
+                    .JustifyBetween()
+                    .WFull()
+                    .Px(10)
+                    .Py(7)
+                    .Rounded(6)
+                    .Border(1)
+                    .TextSize(13)
+                    .When(isActive, d => d.Bg(primaryTint).BorderColor(primary).TextColor(primary).FontSemiBold())
+                    .When(!isActive, d => d.Bg(surfaceBg).BorderColor(borderColor))
+                    .CursorPointer()
+                    .OnClick(() =>
+                    {
+                        _activeTagId = _activeTagId == captured.Id ? null : captured.Id;
+                        _activeSection = "All Media";
+                    })
+                    .Child(Div().Child(tag.Category is { Length: > 0 } cat ? $"# {tag.Name}  ({cat})" : $"# {tag.Name}"))
+                    .Child(Div().TextSize(11).TextColor(textMuted).Child($"{tag.FileCount} file(s)")));
+        }
+        return view;
+    }
+
+    private Div BuildSettingsView(
+        Hsla panelBg,
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll();
+        view.Child(Div().TextSize(16).FontSemiBold().Child("Settings"));
+
+        // Appearance
+        view.Child(
+            Div()
+                .FlexCol()
+                .WFull()
+                .Gap(8)
+                .P(12)
+                .Rounded(6)
+                .Bg(surfaceBg)
+                .Border(1)
+                .BorderColor(borderColor)
+                .Child(Div().TextSize(11).FontSemiBold().TextColor(textMuted).Child("APPEARANCE"))
+                .Child(
+                    Div()
+                        .FlexRow()
+                        .Gap(6)
+                        .Child(BuildSettingsToggle("Dark", _darkTheme, surfaceBg, borderColor, textMuted, primary, primaryTint, () => _darkTheme = true))
+                        .Child(BuildSettingsToggle("Light", !_darkTheme, surfaceBg, borderColor, textMuted, primary, primaryTint, () => _darkTheme = false))));
+
+        // Library roots
+        var rootsCard = Div()
+            .FlexCol()
+            .WFull()
+            .Gap(6)
+            .P(12)
+            .Rounded(6)
+            .Bg(surfaceBg)
+            .Border(1)
+            .BorderColor(borderColor)
+            .Child(Div().TextSize(11).FontSemiBold().TextColor(textMuted).Child($"LIBRARY ROOTS ({_roots.Count})"));
+        if (_roots.Count == 0)
+        {
+            rootsCard.Child(Div().TextSize(12).TextColor(textMuted).Child(
+                "No folders added. Add library folders from the Blazor app's Settings."));
+        }
+        else
+        {
+            foreach (var root in _roots)
+            {
+                var rootPath = root.Path;
+                var count = _allFiles.Count(f => f.Path.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase));
+                rootsCard.Child(
+                    Div()
+                        .FlexRow()
+                        .ItemsCenter()
+                        .JustifyBetween()
+                        .WFull()
+                        .TextSize(12)
+                        .Child(Div().Child(rootPath))
+                        .Child(Div().TextSize(11).TextColor(textMuted).Child($"{count} file(s)")));
+            }
+        }
+        view.Child(rootsCard);
+
+        // Refresh
+        view.Child(
+            Div()
+                .FlexRow()
+                .Gap(6)
+                .Child(
+                    Div()
+                        .Px(10)
+                        .Py(4)
+                        .Rounded(5)
+                        .Bg(primaryTint)
+                        .Border(1)
+                        .BorderColor(primary)
+                        .TextSize(12)
+                        .TextColor(primary)
+                        .FontSemiBold()
+                        .CursorPointer()
+                        .OnClick(() => RefreshLibraryData())
+                        .Child("Refresh library")));
+        return view;
+    }
+
+    private Div BuildSettingsToggle(
+        string label,
+        bool active,
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint,
+        Action onClick) =>
+        Div()
+            .Px(10)
+            .Py(4)
+            .Rounded(5)
+            .TextSize(12)
+            .Border(1)
+            .When(active, d => d.Bg(primaryTint).BorderColor(primary).TextColor(primary).FontSemiBold())
+            .When(!active, d => d.Bg(surfaceBg).BorderColor(borderColor).TextColor(textMuted))
+            .CursorPointer()
+            .OnClick(onClick)
+            .Child(label);
+
+    private IElement BuildPreviewContent(Hsla textMuted)
+    {
+        if (_selectedFile is not null && IsImageFile(_selectedFile))
+        {
+            var img = Img(_selectedFile.Path);
+            img.Style.Width = Length.Px(294);
+            img.Style.Height = Length.Px(180);
+            return img;
+        }
+
+        return Div()
+            .TextSize(12)
+            .TextColor(textMuted)
+            .Child(_selectedFile is null ? "No file selected" : Path.GetFileName(_selectedFile.Path));
+    }
+
+    private Div BuildFileTagsSection(
+        Hsla panelBg,
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary,
+        Hsla primaryTint)
+    {
+        var section = Div()
+            .FlexCol()
+            .WFull()
+            .Gap(6)
+            .Child(Div().TextSize(11).FontSemiBold().TextColor(textMuted).Child("TAGS"));
+
+        var selected = _selectedFile;
+        if (selected is null)
+        {
+            return section.Child(Div().TextSize(12).TextColor(textMuted).Child("Select a media file to view its tags."));
+        }
+
+        if (selected.Tags.Count == 0)
+        {
+            section.Child(Div().TextSize(12).TextColor(textMuted).Child("No tags"));
+        }
+        else
+        {
+            foreach (var row in selected.Tags.Chunk(3))
+            {
+                section.Child(
+                    Div()
+                        .FlexRow()
+                        .Gap(4)
+                        .WFull()
+                        .Children(row.Select(tag =>
+                        {
+                            var captured = tag;
+                            return Div()
+                                .Px(8)
+                                .Py(3)
+                                .Rounded(4)
+                                .Bg(primaryTint)
+                                .TextSize(11)
+                                .TextColor(primary)
+                                .FontSemiBold()
+                                .CursorPointer()
+                                .OnClick(() =>
+                                {
+                                    _fileTagsRepo?.RemoveTagFromFile(selected.Id, captured.Id);
+                                    selected.Tags.RemoveAll(t => t.Id == captured.Id);
+                                })
+                                .Child($"{tag.Name} x");
+                        })));
+            }
+        }
+
+        var available = _tags.Where(t => selected.Tags.All(s => s.Id != t.Id)).Take(6).ToList();
+        if (available.Count > 0)
+        {
+            section.Child(Div().TextSize(11).FontSemiBold().TextColor(textMuted).Py(2).Child("ADD TAG"));
+            foreach (var row in available.Chunk(3))
+            {
+                section.Child(
+                    Div()
+                        .FlexRow()
+                        .Gap(4)
+                        .WFull()
+                        .Children(row.Select(tag =>
+                        {
+                            var captured = tag;
+                            return Div()
+                                .Px(8)
+                                .Py(3)
+                                .Rounded(4)
+                                .Bg(surfaceBg)
+                                .Border(1)
+                                .BorderColor(borderColor)
+                                .TextSize(11)
+                                .TextColor(textMuted)
+                                .CursorPointer()
+                                .OnClick(() =>
+                                {
+                                    _fileTagsRepo?.AddTagToFile(selected.Id, captured.Id);
+                                    selected.Tags.Add(captured);
+                                })
+                                .Child($"+ {tag.Name}");
+                        })));
+            }
+        }
+
+        return section;
+    }
+
+    private static bool IsImageFile(FileEntry file) =>
+        SupportedFormats.GetKind(Path.GetExtension(file.Path)) == MediaKind.Image;
+
+    private static string KindLabel(FileEntry file) =>
+        SupportedFormats.GetKind(Path.GetExtension(file.Path)) switch
+        {
+            MediaKind.Image => "IMAGE",
+            MediaKind.Video => "VIDEO",
+            _ => "FILE"
+        };
+
+    private static string Truncate(string text, int maxChars) =>
+        text.Length <= maxChars ? text : $"{text[..(maxChars - 1)]}...";
 
     private Div BuildToolbarToggle(
         string mode,
@@ -503,7 +1108,7 @@ public sealed class TagiumShellView : IRender
                             .JustifyCenter()
                             .TextSize(12)
                             .TextColor(textMuted)
-                            .Child(_selectedFile is null ? "No file selected" : Path.GetFileName(_selectedFile.Path)))
+                            .Child(BuildPreviewContent(textMuted)))
                     // Metadata card
                     .Child(
                         Div()
@@ -543,7 +1148,8 @@ public sealed class TagiumShellView : IRender
                                                     _selectedFile.Rating = next;
                                                 })
                                                 .Child(star.ToString());
-                                        }))))));
+                                        })))
+                                .Child(BuildFileTagsSection(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint)))));
 
     private static string FormatSize(long bytes)
     {
