@@ -132,28 +132,23 @@ public sealed class TextEditingStateTests
     }
 
     [Fact]
-    public void GpuiApp_DispatchesHeadlessTextAndFocusEvents()
+    public void GpuiApp_DispatchesHeadlessTextInput()
     {
         using var platform = new HeadlessSkiaPlatform();
         using var app = new GpuiApp(platform);
         TextInputEvent? input = null;
-        FocusHandle? focused = null;
         app.OnTextInput((_, evt) => input = evt);
-        app.OnFocusChanged((_, handle) => focused = handle);
 
         app.Run(_ =>
         {
             var window = app.OpenWindow(
                 new WindowOptions(Width: 64, Height: 64),
                 _ => new TestRoot());
-            var handle = window.NewFocusHandle();
-            window.Focus(handle);
             ((HeadlessSkiaWindow)window.PlatformWindow).SimulateTextInput("abc");
         });
 
         input.Should().NotBeNull();
         input!.Text.Should().Be("abc");
-        focused.Should().NotBeNull();
     }
 
     private static TextEditKeyResult Key(

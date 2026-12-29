@@ -7,7 +7,7 @@ namespace SharpGpui.SkiaSharp;
 /// </summary>
 public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
 {
-    private readonly SkiaRenderBackend _backend;
+    private SkiaRenderBackend? _backend;
     private Size _viewportSize;
     private float _scaleFactor;
 
@@ -15,8 +15,13 @@ public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
     public float ScaleFactor => _scaleFactor;
     public string Title { get; set; }
     public WindowAppearance Appearance { get; set; }
-    public IRenderBackend RenderBackend => _backend;
-    public SkiaRenderBackend SkiaBackend => _backend;
+    public IRenderBackend RenderBackend => Backend;
+    public SkiaRenderBackend SkiaBackend => Backend;
+
+    private SkiaRenderBackend Backend => _backend ??= new SkiaRenderBackend(
+        (int)_viewportSize.Width,
+        (int)_viewportSize.Height,
+        _scaleFactor);
 
     public event Action? FrameRequested;
     public event Action<Size, float>? Resized;
@@ -37,7 +42,6 @@ public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
         Appearance = options.Appearance;
         _viewportSize = new Size(options.Width, options.Height);
         _scaleFactor = scaleFactor;
-        _backend = new SkiaRenderBackend((int)options.Width, (int)options.Height, scaleFactor);
     }
 
     public void RequestFrame() => FrameRequested?.Invoke();
@@ -72,7 +76,7 @@ public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
 
     public void Close() => Closed?.Invoke();
 
-    public void Dispose() => _backend.Dispose();
+    public void Dispose() => _backend?.Dispose();
 }
 
 /// <summary>
