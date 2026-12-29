@@ -29,13 +29,14 @@ internal static class Program
             var filesRepo = provider.GetRequiredService<FileRepository>();
             var tagsRepo = provider.GetRequiredService<TagRepository>();
             var fileTagsRepo = provider.GetRequiredService<FileTagRepository>();
+            var settingsManager = provider.GetRequiredService<Tagium.Core.Settings.SettingsManager>();
 
             using var platform = new SilkNetSkiaPlatform();
             using var app = new GpuiApp(platform);
 
             app.Run(gpui =>
             {
-                var shell = new TagiumShellView(rootsRepo, filesRepo, tagsRepo, fileTagsRepo);
+                var shell = new TagiumShellView(rootsRepo, filesRepo, tagsRepo, fileTagsRepo, settingsManager);
                 gpui.OnKeyDown(shell.HandleKeyDown);
 
                 gpui.OpenWindow(

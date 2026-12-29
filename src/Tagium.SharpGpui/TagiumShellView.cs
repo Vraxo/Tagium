@@ -17,6 +17,7 @@ public sealed class TagiumShellView : IRender
     private readonly FileRepository? _filesRepo;
     private readonly TagRepository? _tagsRepo;
     private readonly FileTagRepository? _fileTagsRepo;
+    private readonly Tagium.Core.Settings.SettingsManager? _settingsManager;
 
     private List<LibraryRoot> _roots = [];
     private List<FileEntry> _allFiles = [];
@@ -33,6 +34,17 @@ public sealed class TagiumShellView : IRender
     private bool _searchFocused;
     private string _viewMode = "Grid";
     private bool _darkTheme = true;
+
+    // Panel widths mirror the Blazor settings defaults (Settings.cs):
+    // LeftSidebarWidth = 250, RightSidebarWidth = 320. Dragging a splitter
+    // updates these and persists them back through SettingsManager, like
+    // layout.js + SaveLeftSidebarWidth/SaveRightSidebarWidth in Blazor.
+    private float _sidebarWidth = 250;
+    private float _inspectorWidth = 320;
+    private float _viewportWidth;
+    private string? _activeSplitter;
+
+    private const float SplitterWidth = 7;
 
     private static readonly string[] QuickViews =
     [
@@ -55,12 +67,21 @@ public sealed class TagiumShellView : IRender
         LibraryRootRepository? rootsRepo = null,
         FileRepository? filesRepo = null,
         TagRepository? tagsRepo = null,
-        FileTagRepository? fileTagsRepo = null)
+        FileTagRepository? fileTagsRepo = null,
+        Tagium.Core.Settings.SettingsManager? settingsManager = null)
     {
         _rootsRepo = rootsRepo;
         _filesRepo = filesRepo;
         _tagsRepo = tagsRepo;
         _fileTagsRepo = fileTagsRepo;
+        _settingsManager = settingsManager;
+
+        if (settingsManager is not null)
+        {
+            _sidebarWidth = settingsManager.Current.LeftSidebarWidth;
+            _inspectorWidth = settingsManager.Current.RightSidebarWidth;
+        }
+
         RefreshLibraryData();
     }
 
@@ -205,18 +226,92 @@ public sealed class TagiumShellView : IRender
 
         var filtered = GetFilteredFiles();
 
+        _viewportWidth = window.ViewportSize.Width;
+        if (_viewportWidth > 0)
+        {
+            _sidebarWidth = Math.Clamp(_sidebarWidth, 150, MaxPanelWidth(left: true, _inspectorWidth));
+            _inspectorWidth = Math.Clamp(_inspectorWidth, 200, MaxPanelWidth(left: false, _sidebarWidth));
+        }
+
         return Div()
             .FlexRow()
             .SizeFull()
             .Bg(bgColor)
             .TextColor(textColor)
             .OverflowHidden()
-            // 1. Left sidebar-panel (220px, --panel-bg)
+            // 1. Left sidebar-panel (resizable, --panel-bg)
             .Child(BuildSidebar(panelBg, surfaceBg, borderColor, textMuted, primary, primaryTint))
+            .Child(BuildSplitter(left: true, borderColor, primary))
             // 2. Center content-panel (flex: 1, --bg-color)
             .Child(BuildContentPanel(window, filtered, bgColor, panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))
-            // 3. Right inspector-panel (320px, --panel-bg)
+            .Child(BuildSplitter(left: false, borderColor, primary))
+            // 3. Right inspector-panel (resizable, --panel-bg)
             .Child(BuildInspectorPanel(panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint));
+    }
+
+    // Mirrors the Blazor splitter (MainLayout .splitter + layout.js): a 1px
+    // divider line with a wider invisible drag target (7px here vs. ±3px
+    // ::before in Blazor), primary-color while dragging (Blazor :hover/.active).
+    private Div BuildSplitter(bool left, Hsla borderColor, Hsla primary)
+    {
+        var isActive = _activeSplitter == (left ? "left" : "right");
+        return Div()
+            .FlexRow()
+            .W(SplitterWidth)
+            .HFull()
+            .JustifyCenter()
+            .CursorColResize()
+            .OnDrag(evt => ApplySplitterDrag(left, evt.Position.X))
+            .OnDragEnd(_ =>
+            {
+                _activeSplitter = null;
+                PersistPanelWidths();
+            })
+            .Child(Div().W(1).HFull().Bg(isActive ? primary : borderColor));
+    }
+
+    private void ApplySplitterDrag(bool left, float mouseX)
+    {
+        _activeSplitter = left ? "left" : "right";
+        if (_viewportWidth <= 0)
+        {
+            return;
+        }
+
+        if (left)
+        {
+            _sidebarWidth = Math.Clamp(mouseX, 150, MaxPanelWidth(left: true, _inspectorWidth));
+        }
+        else
+        {
+            _inspectorWidth = Math.Clamp(_viewportWidth - mouseX, 200, MaxPanelWidth(left: false, _sidebarWidth));
+        }
+    }
+
+    // Mirrors getMaximumWidth() in Blazor's wwwroot/js/layout.js.
+    private float MaxPanelWidth(bool left, float otherPanelWidth)
+    {
+        var vw = _viewportWidth;
+        if (vw <= 0)
+        {
+            return left ? 420 : 600;
+        }
+
+        var compact = vw <= 900;
+        var minCenterWidth = compact ? 240 : 320;
+        var share = compact ? 0.24f : left ? 0.30f : 0.35f;
+        var panelLimit = left ? 420f : 600f;
+        var availableWidth = vw - minCenterWidth - otherPanelWidth - (2 * SplitterWidth);
+        return Math.Max(left ? 150f : 200f, Math.Min(panelLimit, Math.Min(vw * share, availableWidth)));
+    }
+
+    private void PersistPanelWidths()
+    {
+        _settingsManager?.Update(settings =>
+        {
+            settings.LeftSidebarWidth = (int)Math.Round(_sidebarWidth);
+            settings.RightSidebarWidth = (int)Math.Round(_inspectorWidth);
+        });
     }
 
     private Div BuildSidebar(
@@ -228,7 +323,7 @@ public sealed class TagiumShellView : IRender
         Hsla primaryTint) =>
         Div()
             .FlexCol()
-            .W(220)
+            .W(_sidebarWidth)
             .MinW(150)
             .HFull()
             .Bg(panelBg)
@@ -948,7 +1043,7 @@ public sealed class TagiumShellView : IRender
         if (_selectedFile is not null && IsImageFile(_selectedFile))
         {
             var img = Img(_selectedFile.Path);
-            img.Style.Width = Length.Px(294);
+            img.Style.Width = Length.Px(Math.Max(50f, _inspectorWidth - 26f));
             img.Style.Height = Length.Px(180);
             return img;
         }
@@ -1097,7 +1192,7 @@ public sealed class TagiumShellView : IRender
         Hsla primaryTint) =>
         Div()
             .FlexCol()
-            .W(320)
+            .W(_inspectorWidth)
             .MinW(200)
             .HFull()
             .Bg(panelBg)
