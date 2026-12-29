@@ -35,6 +35,16 @@ public sealed record MouseMoveEvent(Point Position, MouseButton? PressedButton, 
 public sealed record ScrollWheelEvent(Point Position, Point Delta, Modifiers Modifiers);
 public sealed record Keystroke(string Key, Modifiers Modifiers);
 public sealed record KeyDownEvent(Keystroke Keystroke, bool IsHeld);
+public sealed record KeyUpEvent(Keystroke Keystroke);
+public sealed record TextInputEvent(string Text, Modifiers Modifiers);
+
+/// <summary>
+/// Backend-neutral clipboard access for text editing shortcuts.
+/// </summary>
+public interface ITextClipboard
+{
+    string? ClipboardText { get; set; }
+}
 
 /// <summary>
 /// Backend-neutral text measurement and shaping contract.
@@ -81,6 +91,17 @@ public interface IPlatformWindow : IDisposable
 
     void RequestFrame();
     void Close();
+}
+
+/// <summary>
+/// Optional text-input contract implemented by windows that can deliver character input,
+/// key-up notifications, and clipboard contents. Keeping this separate preserves compatibility
+/// with existing render-only platform window implementations.
+/// </summary>
+public interface ITextInputPlatformWindow : IPlatformWindow, ITextClipboard
+{
+    event Action<TextInputEvent>? TextInput;
+    event Action<KeyUpEvent>? KeyUp;
 }
 
 /// <summary>

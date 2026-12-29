@@ -54,6 +54,8 @@ public sealed class Div : IElement
     private Hsla _scrollbarActiveColor;
 
     public Style Style { get; } = new();
+    public Bounds Bounds => _bounds;
+    public FocusHandle? FocusHandle { get; private set; }
     public Action? ClickHandler { get; private set; }
     public Action<MouseDownEvent>? MouseDownHandler { get; private set; }
     public Action<MouseMoveEvent>? DragHandler { get; private set; }
@@ -97,6 +99,12 @@ public sealed class Div : IElement
     public Div OnMouseDown(Action<MouseDownEvent> handler)
     {
         MouseDownHandler = handler;
+        return this;
+    }
+
+    public Div Focusable(FocusHandle handle)
+    {
+        FocusHandle = handle;
         return this;
     }
 
@@ -187,9 +195,9 @@ public sealed class Div : IElement
         if (Style.Display == DisplayMode.None)
             return;
 
-        if (ClickHandler is not null || MouseDownHandler is not null || DragHandler is not null || DragEndHandler is not null || ScrollKey is not null)
+        if (ClickHandler is not null || MouseDownHandler is not null || DragHandler is not null || DragEndHandler is not null || ScrollKey is not null || FocusHandle is not null)
         {
-            window.InsertHitbox(bounds, contentMask, Style.Cursor, MouseDownHandler, ClickHandler, DragHandler, DragEndHandler, ScrollKey);
+            window.InsertHitbox(bounds, contentMask, Style.Cursor, MouseDownHandler, ClickHandler, DragHandler, DragEndHandler, ScrollKey, focusHandle: FocusHandle);
         }
 
         var childMask = Style.Overflow is OverflowMode.Hidden or OverflowMode.Scroll

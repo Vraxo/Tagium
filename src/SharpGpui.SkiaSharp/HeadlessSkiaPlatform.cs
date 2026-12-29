@@ -5,7 +5,7 @@ namespace SharpGpui.SkiaSharp;
 /// paint, and Skia rasterization pipeline without requiring a native OS window handle.
 /// Replace or wrap with a Win32/GLFW/SDL native window host for interactive display.
 /// </summary>
-public sealed class HeadlessSkiaWindow : IPlatformWindow
+public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
 {
     private readonly SkiaRenderBackend _backend;
     private Size _viewportSize;
@@ -25,7 +25,11 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
     public event Action<MouseMoveEvent>? MouseMove;
     public event Action<ScrollWheelEvent>? ScrollWheel;
     public event Action<KeyDownEvent>? KeyDown;
+    public event Action<TextInputEvent>? TextInput;
+    public event Action<KeyUpEvent>? KeyUp;
     public event Action? Closed;
+
+    public string? ClipboardText { get; set; } = string.Empty;
 
     public HeadlessSkiaWindow(WindowOptions options, float scaleFactor = 1f)
     {
@@ -59,6 +63,12 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
 
     public void SimulateKeyDown(Keystroke keystroke) =>
         KeyDown?.Invoke(new KeyDownEvent(keystroke, false));
+
+    public void SimulateKeyUp(Keystroke keystroke) =>
+        KeyUp?.Invoke(new KeyUpEvent(keystroke));
+
+    public void SimulateTextInput(string text, Modifiers modifiers = default) =>
+        TextInput?.Invoke(new TextInputEvent(text, modifiers));
 
     public void Close() => Closed?.Invoke();
 

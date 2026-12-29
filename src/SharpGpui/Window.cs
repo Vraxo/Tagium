@@ -14,7 +14,8 @@ public sealed record Hitbox(
     Action<MouseUpEvent>? OnDragEnd = null,
     string? ScrollKey = null,
     Action<ScrollWheelEvent>? OnScrollWheel = null,
-    ScrollbarMetrics? Scrollbar = null);
+    ScrollbarMetrics? Scrollbar = null,
+    FocusHandle? FocusHandle = null);
 
 /// <summary>
 /// Handle to a focusable element inside a <see cref="Window"/>.
@@ -39,12 +40,15 @@ public sealed class Window : IDisposable
     private readonly List<Hitbox> _scrollbarHitboxes = [];
     private readonly Dictionary<string, Point> _scrollOffsets = [];
     private readonly Dictionary<string, Point> _maxScrollOffsets = [];
+    private readonly Queue<Action> _deferredActions = new();
+    private readonly object _renderSync = new();
     private Hitbox? _activeDragHitbox;
     private string? _activeScrollbarKey;
     private ScrollbarMetrics? _activeScrollbar;
     private string? _hoveredScrollbarKey;
     private float _scrollbarDragStartPointer;
     private float _scrollbarDragStartOffset;
+    private bool _disposed;
 
     private const float WheelPixelsPerUnit = 60f;
     private int _nextHitboxId;
@@ -86,19 +90,48 @@ public sealed class Window : IDisposable
         _platformWindow.MouseUp += HandleMouseUp;
         _platformWindow.ScrollWheel += HandleScrollWheel;
         _platformWindow.KeyDown += HandleKeyDown;
+        if (_platformWindow is ITextInputPlatformWindow textInputWindow)
+        {
+            textInputWindow.TextInput += HandleTextInput;
+            textInputWindow.KeyUp += HandleKeyUp;
+        }
     }
 
     public FocusHandle NewFocusHandle() => new(_nextFocusId++);
 
-    public void Focus(FocusHandle handle)
+    public void Focus(FocusHandle? handle)
     {
+        var changed = FocusedHandle?.Id != handle?.Id;
         FocusedHandle = handle;
+        if (changed)
+        {
+            _app.DispatchFocusChanged(this, handle);
+        }
         Refresh();
     }
 
     public bool IsFocused(FocusHandle handle) => FocusedHandle?.Id == handle.Id;
 
     public void Refresh() => _platformWindow.RequestFrame();
+
+    /// <summary>
+    /// Queues work for the window's render path. Timers and other background producers use this
+    /// instead of mutating view state while the native window is rendering.
+    /// </summary>
+    public void Dispatch(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (_disposed)
+        {
+            return;
+        }
+
+        lock (_deferredActions)
+        {
+            _deferredActions.Enqueue(action);
+        }
+        RequestFrame();
+    }
 
     /// <summary>
     /// Current scroll offset for a scroll container registered with
@@ -149,9 +182,10 @@ public sealed class Window : IDisposable
         Action<MouseUpEvent>? onDragEnd = null,
         string? scrollKey = null,
         Action<ScrollWheelEvent>? onScrollWheel = null,
-        ScrollbarMetrics? scrollbar = null)
+        ScrollbarMetrics? scrollbar = null,
+        FocusHandle? focusHandle = null)
     {
-        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd, scrollKey, onScrollWheel, scrollbar);
+        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd, scrollKey, onScrollWheel, scrollbar, focusHandle);
         _hitboxes.Add(hitbox);
         if (scrollbar is not null)
         {
@@ -162,8 +196,17 @@ public sealed class Window : IDisposable
 
     public void RenderFrame()
     {
-        if (RootView is null) return;
+        lock (_renderSync)
+        {
+            DrainDeferredActions();
+            if (RootView is null || _disposed) return;
 
+            RenderFrameCore();
+        }
+    }
+
+    private void RenderFrameCore()
+    {
         var viewport = Bounds.FromXYWH(0, 0, ViewportSize.Width, ViewportSize.Height);
         _scene.Clear();
         _hitboxes.Clear();
@@ -171,7 +214,7 @@ public sealed class Window : IDisposable
         _nextHitboxId = 0;
 
         // Phase 1: Render view -> element tree
-        var element = RootView.Render(this);
+        var element = RootView!.Render(this);
 
         // Phase 2: RequestLayout (compute sizes from style constraints)
         var measured = element.RequestLayout(this, viewport.Size);
@@ -191,9 +234,28 @@ public sealed class Window : IDisposable
         _platformWindow.RenderBackend.Present();
     }
 
+    private void DrainDeferredActions()
+    {
+        while (true)
+        {
+            Action? action;
+            lock (_deferredActions)
+            {
+                if (_deferredActions.Count == 0)
+                {
+                    return;
+                }
+                action = _deferredActions.Dequeue();
+            }
+            action();
+        }
+    }
+
     private void HandleMouseDown(MouseDownEvent evt)
     {
         MousePosition = evt.Position;
+        FocusHandle? nextFocus = null;
+        var hit = false;
         // Hit test in reverse paint order (topmost element wins)
         for (var i = _hitboxes.Count - 1; i >= 0; i--)
         {
@@ -203,12 +265,18 @@ public sealed class Window : IDisposable
                 continue;
             }
 
+            hit = true;
+            nextFocus = hb.FocusHandle;
+            if (evt.Button == MouseButton.Left)
+            {
+                // Blur/commit before a clicked navigation or command changes the shell state.
+                Focus(nextFocus);
+            }
             if (evt.Button == MouseButton.Left &&
                 hb.Scrollbar is { } scrollbar &&
                 hb.ScrollKey is { } scrollKey)
             {
                 BeginScrollbarDrag(scrollKey, scrollbar, evt.Position);
-                Refresh();
                 break;
             }
 
@@ -223,6 +291,12 @@ public sealed class Window : IDisposable
                 Refresh();
             }
             break;
+        }
+
+        // A left click on empty space is a blur, just as it is for an HTML input.
+        if (evt.Button == MouseButton.Left && !hit)
+        {
+            Focus(null);
         }
     }
 
@@ -391,8 +465,23 @@ public sealed class Window : IDisposable
         _app.DispatchKeyDown(this, evt);
     }
 
+    private void HandleTextInput(TextInputEvent evt)
+    {
+        _app.DispatchTextInput(this, evt);
+    }
+
+    private void HandleKeyUp(KeyUpEvent evt)
+    {
+        _app.DispatchKeyUp(this, evt);
+    }
+
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         _platformWindow.Dispose();
     }
 }
@@ -408,6 +497,9 @@ public sealed class GpuiApp : IDisposable
     private readonly Dictionary<(EntityId, Type), List<Delegate>> _subscribers = [];
     private readonly List<Window> _windows = [];
     private readonly List<Action<Window, KeyDownEvent>> _keyHandlers = [];
+    private readonly List<Action<Window, KeyUpEvent>> _keyUpHandlers = [];
+    private readonly List<Action<Window, TextInputEvent>> _textInputHandlers = [];
+    private readonly List<Action<Window, FocusHandle?>> _focusHandlers = [];
     private ulong _nextEntityId = 1;
 
     public IPlatform Platform => _platform;
@@ -486,12 +578,39 @@ public sealed class GpuiApp : IDisposable
     }
 
     public void OnKeyDown(Action<Window, KeyDownEvent> handler) => _keyHandlers.Add(handler);
+    public void OnKeyUp(Action<Window, KeyUpEvent> handler) => _keyUpHandlers.Add(handler);
+    public void OnTextInput(Action<Window, TextInputEvent> handler) => _textInputHandlers.Add(handler);
+    public void OnFocusChanged(Action<Window, FocusHandle?> handler) => _focusHandlers.Add(handler);
 
     internal void DispatchKeyDown(Window window, KeyDownEvent evt)
     {
         foreach (var handler in _keyHandlers.ToArray())
         {
             handler(window, evt);
+        }
+    }
+
+    internal void DispatchKeyUp(Window window, KeyUpEvent evt)
+    {
+        foreach (var handler in _keyUpHandlers.ToArray())
+        {
+            handler(window, evt);
+        }
+    }
+
+    internal void DispatchTextInput(Window window, TextInputEvent evt)
+    {
+        foreach (var handler in _textInputHandlers.ToArray())
+        {
+            handler(window, evt);
+        }
+    }
+
+    internal void DispatchFocusChanged(Window window, FocusHandle? handle)
+    {
+        foreach (var handler in _focusHandlers.ToArray())
+        {
+            handler(window, handle);
         }
     }
 

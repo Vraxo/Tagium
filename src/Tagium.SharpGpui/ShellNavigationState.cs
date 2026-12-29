@@ -94,6 +94,19 @@ public sealed class ShellNavigationState
         NotifyNavigated();
     }
 
+    /// <summary>Sets the main query while preserving the existing manual-search semantics.</summary>
+    public void SetSearch(string? value)
+    {
+        value ??= "";
+        if (SearchQuery == value)
+        {
+            return;
+        }
+
+        SearchQuery = value;
+        PrepareManualSearch();
+    }
+
     /// <summary>Clears the main search text without discarding unrelated workspace filters.</summary>
     public void ClearSearch()
     {
@@ -101,20 +114,9 @@ public sealed class ShellNavigationState
         ActiveTagId = null;
     }
 
-    public void BackspaceSearch()
-    {
-        if (SearchQuery.Length > 0)
-        {
-            SearchQuery = SearchQuery[..^1];
-        }
-        PrepareManualSearch();
-    }
+    public void BackspaceSearch() => SetSearch(SearchQuery.Length > 0 ? SearchQuery[..^1] : "");
 
-    public void AppendSearch(string value)
-    {
-        SearchQuery += value;
-        PrepareManualSearch();
-    }
+    public void AppendSearch(string value) => SetSearch(SearchQuery + value);
 
     private void PrepareManualSearch()
     {

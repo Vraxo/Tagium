@@ -38,6 +38,8 @@ internal static class Program
             {
                 var shell = new ShellView(rootsRepo, filesRepo, tagsRepo, fileTagsRepo, settingsManager);
                 gpui.OnKeyDown(shell.HandleKeyDown);
+                gpui.OnTextInput(shell.HandleTextInput);
+                gpui.OnFocusChanged(shell.HandleFocusChanged);
 
                 gpui.OpenWindow(
                     new WindowOptions(
