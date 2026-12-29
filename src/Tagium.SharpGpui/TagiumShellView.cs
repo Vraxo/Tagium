@@ -564,6 +564,7 @@ public sealed class TagiumShellView : IRender
             .Gap(8)
             .P(24)
             .OverflowScroll()
+            .ScrollKey("library")
             .Child(Div().TextSize(16).FontSemiBold().Child(_activeSection))
             .Child(
                 Div()
@@ -580,7 +581,7 @@ public sealed class TagiumShellView : IRender
         Hsla primary,
         Hsla primaryTint)
     {
-        var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll();
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll().ScrollKey("library");
         var files = filtered.Take(48).ToList();
         for (var i = 0; i < files.Count; i += 4)
         {
@@ -668,6 +669,7 @@ public sealed class TagiumShellView : IRender
             .Gap(6)
             .P(12)
             .OverflowScroll()
+            .ScrollKey("library")
             .Children(filtered.Take(40).Select(file =>
                 BuildFileRow(file, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint)));
 
@@ -742,7 +744,7 @@ public sealed class TagiumShellView : IRender
         Hsla primaryTint)
     {
         EnsureToolDataLoaded();
-        var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll();
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll().ScrollKey("duplicates");
         var totalFiles = _duplicateGroups.Sum(g => g.Count);
         view.Child(Div().TextSize(13).TextColor(textMuted).Child(
             $"{_duplicateGroups.Count} duplicate group(s), {totalFiles} file(s) total:"));
@@ -800,7 +802,7 @@ public sealed class TagiumShellView : IRender
         Hsla primaryTint)
     {
         EnsureToolDataLoaded();
-        var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll();
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll().ScrollKey("stats");
         view.Child(
             Div()
                 .FlexRow()
@@ -890,7 +892,7 @@ public sealed class TagiumShellView : IRender
         Hsla primary,
         Hsla primaryTint)
     {
-        var view = Div().FlexCol().FlexGrow().WFull().Gap(6).P(12).OverflowScroll();
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(6).P(12).OverflowScroll().ScrollKey("tag-graph");
         view.Child(Div().TextSize(16).FontSemiBold().Child("Tag Graph"));
         view.Child(Div().TextSize(12).TextColor(textMuted).Child(
             $"{_tags.Count} tag(s) — click a tag to filter the library."));
@@ -938,7 +940,7 @@ public sealed class TagiumShellView : IRender
         Hsla primary,
         Hsla primaryTint)
     {
-        var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll();
+        var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll().ScrollKey("settings");
         view.Child(Div().TextSize(16).FontSemiBold().Child("Settings"));
 
         // Appearance

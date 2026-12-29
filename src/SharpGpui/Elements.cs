@@ -52,6 +52,14 @@ public sealed class Div : IElement
     public Action<MouseMoveEvent>? DragHandler { get; private set; }
     public Action<MouseUpEvent>? DragEndHandler { get; private set; }
 
+    /// <summary>
+    /// Stable identity for this element's scroll offset when the element is a
+    /// scroll container (<see cref="OverflowMode.Scroll"/>). The offset is
+    /// stored in the window keyed by this value, so it persists across frames
+    /// even though element instances are rebuilt every render.
+    /// </summary>
+    public string? ScrollKey { get; internal set; }
+
     public Div Child(IElement child)
     {
         _children.Add(child);
@@ -169,9 +177,9 @@ public sealed class Div : IElement
         if (Style.Display == DisplayMode.None)
             return;
 
-        if (ClickHandler is not null || MouseDownHandler is not null || DragHandler is not null || DragEndHandler is not null)
+        if (ClickHandler is not null || MouseDownHandler is not null || DragHandler is not null || DragEndHandler is not null || ScrollKey is not null)
         {
-            window.InsertHitbox(bounds, contentMask, Style.Cursor, MouseDownHandler, ClickHandler, DragHandler, DragEndHandler);
+            window.InsertHitbox(bounds, contentMask, Style.Cursor, MouseDownHandler, ClickHandler, DragHandler, DragEndHandler, ScrollKey);
         }
 
         var childMask = Style.Overflow is OverflowMode.Hidden or OverflowMode.Scroll
@@ -236,6 +244,8 @@ public sealed class Div : IElement
             _ => 0f
         };
 
+        var scrollOffset = ResolveScrollOffset(window, usedMain, inner, isRow);
+
         for (var i = 0; i < _children.Count; i++)
         {
             var childMain = childMains[i];
@@ -250,12 +260,25 @@ public sealed class Div : IElement
             };
 
             var childBounds = isRow
-                ? Bounds.FromXYWH(inner.Left + cursorMain, inner.Top + crossOffset, childMain, childCross)
-                : Bounds.FromXYWH(inner.Left + crossOffset, inner.Top + cursorMain, childCross, childMain);
+                ? Bounds.FromXYWH(inner.Left + cursorMain - scrollOffset.X, inner.Top + crossOffset, childMain, childCross)
+                : Bounds.FromXYWH(inner.Left + crossOffset, inner.Top + cursorMain - scrollOffset.Y, childCross, childMain);
 
             _children[i].Prepaint(window, childBounds, childMask, textColor, fontSize, fontFamily, fontWeight);
             cursorMain += childMain + Style.Gap + extraGap;
         }
+    }
+
+    private Point ResolveScrollOffset(Window window, float contentMainSize, Bounds inner, bool isRow)
+    {
+        if (Style.Overflow != OverflowMode.Scroll || ScrollKey is null)
+        {
+            return Point.Zero;
+        }
+
+        var maxOffset = isRow
+            ? new Point(Math.Max(0, contentMainSize - inner.Width), 0)
+            : new Point(0, Math.Max(0, contentMainSize - inner.Height));
+        return window.RegisterScrollExtent(ScrollKey, maxOffset);
     }
 
     public void Paint(Window window, Scene scene)
@@ -446,6 +469,7 @@ public static class DivExtensions
     public static Div ShadowMd(this Div d) { d.Style.Shadow = new BoxShadow(new Point(0, 4), 10f, 0f, Hsla.Black.Alpha(0.32f)); return d; }
     public static Div OverflowHidden(this Div d) { d.Style.Overflow = OverflowMode.Hidden; return d; }
     public static Div OverflowScroll(this Div d) { d.Style.Overflow = OverflowMode.Scroll; return d; }
+    public static Div ScrollKey(this Div d, string key) { d.ScrollKey = key; return d; }
     public static Div CursorPointer(this Div d) { d.Style.Cursor = CursorStyle.Pointer; return d; }
     public static Div CursorColResize(this Div d) { d.Style.Cursor = CursorStyle.ColResize; return d; }
 }
