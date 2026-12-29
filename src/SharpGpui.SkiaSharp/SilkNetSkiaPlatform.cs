@@ -9,6 +9,8 @@ using GpuiWindowOptions = SharpGpui.WindowOptions;
 using SilkMouseButton = Silk.NET.Input.MouseButton;
 using SilkWindow = Silk.NET.Windowing.Window;
 using SilkWindowOptions = Silk.NET.Windowing.WindowOptions;
+using SilkGlfw = Silk.NET.GLFW;
+using SilkGlfwWindowing = Silk.NET.Windowing.Glfw.GlfwWindowing;
 
 namespace SharpGpui.SkiaSharp;
 
@@ -18,6 +20,8 @@ namespace SharpGpui.SkiaSharp;
 /// </summary>
 public sealed class SilkNetSkiaWindow : IPlatformWindow
 {
+    private const int ScaleToMonitorHint = 0x0002200C;
+
     private readonly IWindow _window;
     private readonly SkiaRenderBackend _backend;
     private IInputContext? _input;
@@ -32,6 +36,8 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
     private bool _disposed;
     private Size _viewportSize;
     private float _scaleFactor = 1f;
+    private float _dpiScale = 1f;
+    private float? _reportedDpiScale;
 
     public Size ViewportSize => _viewportSize;
     public float ScaleFactor => _scaleFactor;
@@ -71,6 +77,17 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
         _viewportSize = new Size(options.Width, options.Height);
         _backend = new SkiaRenderBackend((int)options.Width, (int)options.Height, 1f);
 
+        if (OperatingSystem.IsWindows())
+        {
+            // GLFW 3.4 (bundled with Silk.NET 2.22.0) supports this hint.
+            // Its Win32 backend scales the client area when the monitor DPI
+            // changes, keeping GPUI's logical size consistent with Blazor.
+            SilkGlfwWindowing.Use();
+            SilkGlfw.GlfwProvider.GLFW.Value.WindowHint(
+                (SilkGlfw.WindowHintInt)ScaleToMonitorHint,
+                1);
+        }
+
         var silkOptions = SilkWindowOptions.Default with
         {
             Title = options.Title,
@@ -100,31 +117,32 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
         InitializeGlPipeline(_gl);
 
         _scaleFactor = ComputeScaleFactor();
-        _viewportSize = new Size(MathF.Max(1, _window.Size.X), MathF.Max(1, _window.Size.Y));
+        _viewportSize = GetLogicalViewportSize(_window.Size);
         _backend.Resize((int)_viewportSize.Width, (int)_viewportSize.Height, _scaleFactor);
+        ReportWindowScale();
 
         _input = _window.CreateInput();
         foreach (var mouse in _input.Mice)
         {
             mouse.MouseDown += (m, btn) =>
                 MouseDown?.Invoke(new MouseDownEvent(
-                    new Point(m.Position.X, m.Position.Y),
+                    ToLogicalPoint(new Point(m.Position.X, m.Position.Y)),
                     MapMouseButton(btn),
                     1,
                     CurrentModifiers()));
 
             mouse.MouseUp += (m, btn) =>
                 MouseUp?.Invoke(new MouseUpEvent(
-                    new Point(m.Position.X, m.Position.Y),
+                    ToLogicalPoint(new Point(m.Position.X, m.Position.Y)),
                     MapMouseButton(btn),
                     CurrentModifiers()));
 
             mouse.MouseMove += (_, pos) =>
-                MouseMove?.Invoke(new MouseMoveEvent(new Point(pos.X, pos.Y), null, CurrentModifiers()));
+                MouseMove?.Invoke(new MouseMoveEvent(ToLogicalPoint(new Point(pos.X, pos.Y)), null, CurrentModifiers()));
 
             mouse.Scroll += (m, wheel) =>
                 ScrollWheel?.Invoke(new ScrollWheelEvent(
-                    new Point(m.Position.X, m.Position.Y),
+                    ToLogicalPoint(new Point(m.Position.X, m.Position.Y)),
                     new Point(wheel.X, wheel.Y),
                     CurrentModifiers()));
         }
@@ -179,7 +197,8 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
     private void OnResize(Vector2D<int> newSize)
     {
         _scaleFactor = ComputeScaleFactor();
-        _viewportSize = new Size(MathF.Max(1, newSize.X), MathF.Max(1, newSize.Y));
+        _viewportSize = GetLogicalViewportSize(newSize);
+        ReportWindowScale();
         Resized?.Invoke(_viewportSize, _scaleFactor);
         _needsRedraw = true;
     }
@@ -187,6 +206,8 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
     private void OnFramebufferResize(Vector2D<int> newFbSize)
     {
         _scaleFactor = ComputeScaleFactor();
+        _viewportSize = GetLogicalViewportSize(_window.Size);
+        ReportWindowScale();
         Resized?.Invoke(_viewportSize, _scaleFactor);
         _needsRedraw = true;
     }
@@ -198,10 +219,101 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
 
     private float ComputeScaleFactor()
     {
-        var w = Math.Max(1, _window.Size.X);
-        var fbW = Math.Max(1, _window.FramebufferSize.X);
-        return MathF.Max(1f, (float)fbW / w);
+        var windowWidth = Math.Max(1, _window.Size.X);
+        var framebufferWidth = Math.Max(1, _window.FramebufferSize.X);
+        var framebufferScale = (float)framebufferWidth / windowWidth;
+
+        if (!OperatingSystem.IsWindows())
+        {
+            _dpiScale = 1f;
+            return MathF.Max(1f, framebufferScale);
+        }
+
+        // With GLFW_SCALE_TO_MONITOR, Size and FramebufferSize are physical
+        // pixels. Content scale converts them to the logical CSS-pixel space
+        // used by GPUI; it is not an additional font-size multiplier.
+        _dpiScale = GetWindowsContentScale();
+        return MathF.Max(0.5f, framebufferScale * _dpiScale);
     }
+
+    private Size GetLogicalViewportSize(Vector2D<int> nativeSize)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new Size(MathF.Max(1, nativeSize.X), MathF.Max(1, nativeSize.Y));
+        }
+
+        var scale = MathF.Max(0.5f, _dpiScale);
+        return new Size(
+            MathF.Max(1, nativeSize.X / scale),
+            MathF.Max(1, nativeSize.Y / scale));
+    }
+
+    private Point ToLogicalPoint(Point point)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return point;
+        }
+
+        var scale = MathF.Max(0.5f, _dpiScale);
+        return new Point(point.X / scale, point.Y / scale);
+    }
+
+    private unsafe float GetWindowsContentScale()
+    {
+        var glfw = SilkGlfwWindowing.GetExistingApi(_window);
+        var handle = SilkGlfwWindowing.GetHandle(_window);
+        if (glfw is not null && handle != null)
+        {
+            var monitor = glfw.GetWindowMonitor(handle);
+            if (monitor != null)
+            {
+                glfw.GetMonitorContentScale(monitor, out var xScale, out var yScale);
+                // Windows display scaling is uniform; use x and retain y as a
+                // fallback for a backend that only reports one axis.
+                var scale = xScale > 0 ? xScale : yScale;
+                if (scale > 0)
+                {
+                    return scale;
+                }
+            }
+        }
+
+        // Fallback for a native window that does not expose GLFW handle data.
+        if (_window.Native?.Win32 is { } nativeWindow && nativeWindow.Hwnd != IntPtr.Zero)
+        {
+            try
+            {
+                var dpi = GetDpiForWindow(nativeWindow.Hwnd);
+                return dpi > 0 ? dpi / 96f : 1f;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                // GetDpiForWindow is unavailable before Windows 10 1607.
+            }
+        }
+
+        return 1f;
+    }
+
+    private void ReportWindowScale()
+    {
+        if (!OperatingSystem.IsWindows() || _reportedDpiScale == _dpiScale)
+        {
+            return;
+        }
+
+        _reportedDpiScale = _dpiScale;
+        Console.WriteLine(
+            $"[SharpGpui] Windows content scale {_dpiScale:0.###}x; " +
+            $"client {_window.Size.X}x{_window.Size.Y}, " +
+            $"framebuffer {_window.FramebufferSize.X}x{_window.FramebufferSize.Y}, " +
+            $"logical viewport {_viewportSize.Width:0.##}x{_viewportSize.Height:0.##}");
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     private Modifiers CurrentModifiers()
     {
