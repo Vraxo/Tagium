@@ -55,25 +55,15 @@ public class FileRepository
         string missingFilter = includeMissing ? $"WHERE {rootFilter}" : $"WHERE {rootFilter} AND F.IsMissing = 0";
 
         string sql = $@"
-            SELECT 
+            SELECT
                 F.Id, F.Path, F.Name, F.Hash, F.DateAdded, F.IsMissing, F.Size, F.ModifiedTime,
-                F.Rating, F.Title, F.Description,
-                GROUP_CONCAT(T.Id || ':' || T.Name || ':' || T.ColorHex || ':' || IFNULL(T.Emoji, ''), ';;') AS TagData
+                F.Rating, F.Title, F.Description
             FROM cache.Files F
-            LEFT JOIN cache.FileTags FT ON LOWER(REPLACE(F.Id, '-', '')) = LOWER(REPLACE(FT.FileId, '-', ''))
-            LEFT JOIN Tags T ON LOWER(REPLACE(FT.TagId, '-', '')) = LOWER(REPLACE(T.Id, '-', ''))
             {missingFilter}
-            GROUP BY F.Id
             {orderBy}";
 
-        IEnumerable<FileEntryDto> dtos = conn.Query<FileEntryDto>(sql);
-        foreach (FileEntryDto dto in dtos)
-        {
-            if (!string.IsNullOrEmpty(dto.TagData))
-            {
-                dto.Tags = ParseTagData(dto.TagData);
-            }
-        }
+        List<FileEntryDto> dtos = conn.Query<FileEntryDto>(sql).ToList();
+        AttachTags(conn, dtos);
         return dtos.Cast<FileEntry>().ToList();
     }
 
@@ -89,27 +79,17 @@ public class FileRepository
         string missingFilter = includeMissing ? "" : "AND F.IsMissing = 0";
 
         string sql = $@"
-            SELECT 
+            SELECT
                 F.Id, F.Path, F.Name, F.Hash, F.DateAdded, F.IsMissing, F.Size, F.ModifiedTime,
-                F.Rating, F.Title, F.Description,
-                GROUP_CONCAT(T.Id || ':' || T.Name || ':' || T.ColorHex || ':' || IFNULL(T.Emoji, ''), ';;') AS TagData
+                F.Rating, F.Title, F.Description
             FROM cache.Files F
-            LEFT JOIN cache.FileTags FT ON LOWER(REPLACE(F.Id, '-', '')) = LOWER(REPLACE(FT.FileId, '-', ''))
-            LEFT JOIN Tags T ON LOWER(REPLACE(FT.TagId, '-', '')) = LOWER(REPLACE(T.Id, '-', ''))
             WHERE F.Path LIKE @Prefix
               AND INSTR(SUBSTR(F.Path, @PrefixLen), @Separator) = 0
               {missingFilter}
-            GROUP BY F.Id
             {orderBy}";
 
-        IEnumerable<FileEntryDto> dtos = conn.Query<FileEntryDto>(sql, new { Prefix = prefix, PrefixLen = prefixLen, Separator = separator });
-        foreach (FileEntryDto dto in dtos)
-        {
-            if (!string.IsNullOrEmpty(dto.TagData))
-            {
-                dto.Tags = ParseTagData(dto.TagData);
-            }
-        }
+        List<FileEntryDto> dtos = conn.Query<FileEntryDto>(sql, new { Prefix = prefix, PrefixLen = prefixLen, Separator = separator }).ToList();
+        AttachTags(conn, dtos);
         return dtos.Cast<FileEntry>().ToList();
     }
 
@@ -361,6 +341,67 @@ public class FileRepository
         using SqliteConnection conn = _db.GetConnection();
         conn.Execute("DELETE FROM cache.Files WHERE IsMissing = 1");
     }
+
+    /// <summary>
+    /// Populates <see cref="FileEntry.Tags"/> for already-fetched files from plain
+    /// scans of Tags/FileTags, stitched in memory by normalized GUID text.
+    /// The previous LOWER(REPLACE(...)) join conditions defeated SQLite indexes
+    /// (expressions on both join sides), turning whole-library queries into a
+    /// FileTags scan per file row — seconds to tens of seconds on large libraries.
+    /// Normalizing dashes/case in memory preserves the old case-insensitive,
+    /// dash-format-agnostic GUID matching for legacy rows.
+    /// </summary>
+    private static void AttachTags(SqliteConnection conn, List<FileEntryDto> files)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        List<Tag> allTags = conn.Query<Tag>("SELECT Id, Name, ColorHex, Emoji FROM Tags").ToList();
+        foreach (Tag tag in allTags)
+        {
+            // Match the previous GROUP_CONCAT parsing, which mapped empty emoji to null.
+            tag.Emoji = string.IsNullOrEmpty(tag.Emoji) ? null : tag.Emoji;
+        }
+
+        Dictionary<string, Tag> tagsByNormalizedId = allTags
+            .GroupBy(tag => NormalizeGuid(tag.Id))
+            .ToDictionary(group => group.Key, group => group.First());
+
+        Dictionary<string, List<Guid>> tagIdsByNormalizedFileId = [];
+        foreach ((string? fileId, string? tagId) in conn.Query<(string?, string?)>("SELECT FileId, TagId FROM cache.FileTags"))
+        {
+            if (fileId is null || tagId is null || !Guid.TryParse(tagId, out Guid parsedTagId))
+            {
+                continue;
+            }
+
+            string key = NormalizeGuidText(fileId);
+            if (!tagIdsByNormalizedFileId.TryGetValue(key, out List<Guid>? tagIds))
+            {
+                tagIds = [];
+                tagIdsByNormalizedFileId[key] = tagIds;
+            }
+            tagIds.Add(parsedTagId);
+        }
+
+        foreach (FileEntryDto file in files)
+        {
+            if (tagIdsByNormalizedFileId.TryGetValue(NormalizeGuid(file.Id), out List<Guid>? tagIds))
+            {
+                file.Tags = TagOrdering.ByName(tagIds
+                    .Select(tagId => tagsByNormalizedId.TryGetValue(NormalizeGuid(tagId), out Tag? tag) ? tag : null)
+                    .Where(tag => tag is not null)
+                    .Cast<Tag>()
+                    .ToList());
+            }
+        }
+    }
+
+    private static string NormalizeGuid(Guid id) => id.ToString("N");
+
+    private static string NormalizeGuidText(string id) => id.Replace("-", "").ToLowerInvariant();
 
     private List<Tag> ParseTagData(string tagData)
     {
