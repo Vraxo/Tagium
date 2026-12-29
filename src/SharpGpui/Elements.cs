@@ -49,6 +49,8 @@ public sealed class Div : IElement
     public Style Style { get; } = new();
     public Action? ClickHandler { get; private set; }
     public Action<MouseDownEvent>? MouseDownHandler { get; private set; }
+    public Action<MouseMoveEvent>? DragHandler { get; private set; }
+    public Action<MouseUpEvent>? DragEndHandler { get; private set; }
 
     public Div Child(IElement child)
     {
@@ -80,6 +82,24 @@ public sealed class Div : IElement
     public Div OnMouseDown(Action<MouseDownEvent> handler)
     {
         MouseDownHandler = handler;
+        return this;
+    }
+
+    /// <summary>
+    /// Registers a drag handler: invoked on mouse-move events while the mouse
+    /// button is held down starting from a press on this element, until the
+    /// button is released (see <see cref="OnDragEnd"/>). The window re-renders
+    /// after each drag event so views can track the pointer position.
+    /// </summary>
+    public Div OnDrag(Action<MouseMoveEvent> handler)
+    {
+        DragHandler = handler;
+        return this;
+    }
+
+    public Div OnDragEnd(Action<MouseUpEvent> handler)
+    {
+        DragEndHandler = handler;
         return this;
     }
 
@@ -149,9 +169,9 @@ public sealed class Div : IElement
         if (Style.Display == DisplayMode.None)
             return;
 
-        if (ClickHandler is not null || MouseDownHandler is not null)
+        if (ClickHandler is not null || MouseDownHandler is not null || DragHandler is not null || DragEndHandler is not null)
         {
-            window.InsertHitbox(bounds, contentMask, Style.Cursor, MouseDownHandler, ClickHandler);
+            window.InsertHitbox(bounds, contentMask, Style.Cursor, MouseDownHandler, ClickHandler, DragHandler, DragEndHandler);
         }
 
         var childMask = Style.Overflow is OverflowMode.Hidden or OverflowMode.Scroll
@@ -427,4 +447,5 @@ public static class DivExtensions
     public static Div OverflowHidden(this Div d) { d.Style.Overflow = OverflowMode.Hidden; return d; }
     public static Div OverflowScroll(this Div d) { d.Style.Overflow = OverflowMode.Scroll; return d; }
     public static Div CursorPointer(this Div d) { d.Style.Cursor = CursorStyle.Pointer; return d; }
+    public static Div CursorColResize(this Div d) { d.Style.Cursor = CursorStyle.ColResize; return d; }
 }

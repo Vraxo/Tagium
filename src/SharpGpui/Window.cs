@@ -9,7 +9,9 @@ public sealed record Hitbox(
     Bounds ContentMask,
     CursorStyle Cursor,
     Action<MouseDownEvent>? OnMouseDown,
-    Action? OnClick);
+    Action? OnClick,
+    Action<MouseMoveEvent>? OnDrag = null,
+    Action<MouseUpEvent>? OnDragEnd = null);
 
 /// <summary>
 /// Handle to a focusable element inside a <see cref="Window"/>.
@@ -31,6 +33,7 @@ public sealed class Window : IDisposable
     private readonly GpuiApp _app;
     private readonly Scene _scene = new();
     private readonly List<Hitbox> _hitboxes = [];
+    private Hitbox? _activeDragHitbox;
     private int _nextHitboxId;
     private ulong _nextFocusId = 1;
 
@@ -60,8 +63,9 @@ public sealed class Window : IDisposable
             _platformWindow.RenderBackend.Resize((int)MathF.Max(1, size.Width), (int)MathF.Max(1, size.Height), scale);
             _platformWindow.RequestFrame();
         };
-        _platformWindow.MouseMove += evt => MousePosition = evt.Position;
+        _platformWindow.MouseMove += HandleMouseMove;
         _platformWindow.MouseDown += HandleMouseDown;
+        _platformWindow.MouseUp += HandleMouseUp;
         _platformWindow.KeyDown += HandleKeyDown;
     }
 
@@ -82,9 +86,11 @@ public sealed class Window : IDisposable
         Bounds contentMask,
         CursorStyle cursor,
         Action<MouseDownEvent>? onMouseDown,
-        Action? onClick)
+        Action? onClick,
+        Action<MouseMoveEvent>? onDrag = null,
+        Action<MouseUpEvent>? onDragEnd = null)
     {
-        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick);
+        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd);
         _hitboxes.Add(hitbox);
         return hitbox;
     }
@@ -128,6 +134,10 @@ public sealed class Window : IDisposable
             var hb = _hitboxes[i];
             if (hb.ContentMask.Contains(evt.Position) && hb.Bounds.Contains(evt.Position))
             {
+                if (hb.OnDrag is not null)
+                {
+                    _activeDragHitbox = hb;
+                }
                 hb.OnMouseDown?.Invoke(evt);
                 if (evt.Button == MouseButton.Left && hb.OnClick is not null)
                 {
@@ -136,6 +146,26 @@ public sealed class Window : IDisposable
                 }
                 break;
             }
+        }
+    }
+
+    private void HandleMouseMove(MouseMoveEvent evt)
+    {
+        MousePosition = evt.Position;
+        if (_activeDragHitbox?.OnDrag is { } onDrag)
+        {
+            onDrag(evt);
+            Refresh();
+        }
+    }
+
+    private void HandleMouseUp(MouseUpEvent evt)
+    {
+        if (_activeDragHitbox is { } hitbox)
+        {
+            _activeDragHitbox = null;
+            hitbox.OnDragEnd?.Invoke(evt);
+            Refresh();
         }
     }
 

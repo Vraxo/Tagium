@@ -5,7 +5,7 @@ public enum FlexDirection { Row, Column, RowReverse, ColumnReverse }
 public enum AlignItems { Start, End, Center, Stretch }
 public enum JustifyContent { Start, End, Center, SpaceBetween, SpaceAround, SpaceEvenly }
 public enum OverflowMode { Visible, Hidden, Scroll }
-public enum CursorStyle { Default, Pointer, Text, NotAllowed }
+public enum CursorStyle { Default, Pointer, Text, NotAllowed, ColResize }
 
 public readonly record struct Length(float Value, LengthUnit Unit)
 {
