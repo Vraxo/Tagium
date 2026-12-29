@@ -114,9 +114,20 @@ public sealed class ShellNavigationState
         ActiveTagId = null;
     }
 
-    public void BackspaceSearch() => SetSearch(SearchQuery.Length > 0 ? SearchQuery[..^1] : "");
+    public void BackspaceSearch()
+    {
+        if (SearchQuery.Length > 0)
+        {
+            SearchQuery = SearchQuery[..^1];
+        }
+        PrepareManualSearch();
+    }
 
-    public void AppendSearch(string value) => SetSearch(SearchQuery + value);
+    public void AppendSearch(string value)
+    {
+        SearchQuery += value;
+        PrepareManualSearch();
+    }
 
     private void PrepareManualSearch()
     {

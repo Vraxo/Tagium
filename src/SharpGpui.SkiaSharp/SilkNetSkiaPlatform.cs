@@ -32,7 +32,7 @@ public sealed class SilkNetSkiaWindow : ITextInputPlatformWindow
     private uint _vao;
     private uint _vbo;
     private uint _program;
-    private bool _needsRedraw = true;
+    private volatile bool _needsRedraw = true;
     private bool _disposed;
     private Size _viewportSize;
     private float _scaleFactor = 1f;

@@ -50,6 +50,10 @@ public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
     {
         _viewportSize = new Size(width, height);
         _scaleFactor = scaleFactor;
+        if (_backend is not null)
+        {
+            _backend.Resize((int)width, (int)height, scaleFactor);
+        }
         Resized?.Invoke(_viewportSize, scaleFactor);
     }
 
