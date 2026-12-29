@@ -71,9 +71,10 @@ public sealed class TagiumShellView : IRender
             _roots = _rootsRepo?.GetAll() ?? [];
             _allFiles = _filesRepo?.GetFilesWithTags(SortBy.Name, SortDirection.Asc) ?? [];
             _tags = _tagsRepo?.GetAll() ?? [];
-            _duplicateGroups = _filesRepo?.GetDuplicateGroups() ?? [];
-            _extensionStats = _filesRepo?.GetExtensionStats() ?? [];
-            _stats = _filesRepo?.GetFileStats();
+            // Duplicate groups and library-wide stats are expensive full-library
+            // aggregates; load them lazily when their views are first opened
+            // instead of blocking startup (window creation) on them.
+            _toolDataLoaded = false;
             if (_selectedFile is not null)
             {
                 _selectedFile = _allFiles.FirstOrDefault(f => f.Id == _selectedFile.Id);
@@ -85,6 +86,32 @@ public sealed class TagiumShellView : IRender
             _roots = [];
             _allFiles = [];
             _tags = [];
+            _duplicateGroups = [];
+            _extensionStats = [];
+            _stats = null;
+            _toolDataLoaded = false;
+        }
+    }
+
+    private bool _toolDataLoaded;
+
+    private void EnsureToolDataLoaded()
+    {
+        if (_toolDataLoaded)
+        {
+            return;
+        }
+
+        // Mark first so a failing query does not retry on every frame.
+        _toolDataLoaded = true;
+        try
+        {
+            _duplicateGroups = _filesRepo?.GetDuplicateGroups() ?? [];
+            _extensionStats = _filesRepo?.GetExtensionStats() ?? [];
+            _stats = _filesRepo?.GetFileStats();
+        }
+        catch
+        {
             _duplicateGroups = [];
             _extensionStats = [];
             _stats = null;
@@ -619,6 +646,7 @@ public sealed class TagiumShellView : IRender
         Hsla primary,
         Hsla primaryTint)
     {
+        EnsureToolDataLoaded();
         var view = Div().FlexCol().FlexGrow().WFull().Gap(10).P(12).OverflowScroll();
         var totalFiles = _duplicateGroups.Sum(g => g.Count);
         view.Child(Div().TextSize(13).TextColor(textMuted).Child(
@@ -676,6 +704,7 @@ public sealed class TagiumShellView : IRender
         Hsla primary,
         Hsla primaryTint)
     {
+        EnsureToolDataLoaded();
         var view = Div().FlexCol().FlexGrow().WFull().Gap(12).P(12).OverflowScroll();
         view.Child(
             Div()
