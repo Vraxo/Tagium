@@ -11,7 +11,9 @@ public sealed record Hitbox(
     Action<MouseDownEvent>? OnMouseDown,
     Action? OnClick,
     Action<MouseMoveEvent>? OnDrag = null,
-    Action<MouseUpEvent>? OnDragEnd = null);
+    Action<MouseUpEvent>? OnDragEnd = null,
+    string? ScrollKey = null,
+    Action<ScrollWheelEvent>? OnScrollWheel = null);
 
 /// <summary>
 /// Handle to a focusable element inside a <see cref="Window"/>.
@@ -33,7 +35,11 @@ public sealed class Window : IDisposable
     private readonly GpuiApp _app;
     private readonly Scene _scene = new();
     private readonly List<Hitbox> _hitboxes = [];
+    private readonly Dictionary<string, Point> _scrollOffsets = [];
+    private readonly Dictionary<string, Point> _maxScrollOffsets = [];
     private Hitbox? _activeDragHitbox;
+
+    private const float WheelPixelsPerUnit = 60f;
     private int _nextHitboxId;
     private ulong _nextFocusId = 1;
 
@@ -66,6 +72,7 @@ public sealed class Window : IDisposable
         _platformWindow.MouseMove += HandleMouseMove;
         _platformWindow.MouseDown += HandleMouseDown;
         _platformWindow.MouseUp += HandleMouseUp;
+        _platformWindow.ScrollWheel += HandleScrollWheel;
         _platformWindow.KeyDown += HandleKeyDown;
     }
 
@@ -81,6 +88,41 @@ public sealed class Window : IDisposable
 
     public void Refresh() => _platformWindow.RequestFrame();
 
+    /// <summary>
+    /// Current scroll offset for a scroll container registered with
+    /// <c>Div.ScrollKey(...)</c>. Offsets live in the window (element state),
+    /// so they survive the element tree being rebuilt on every frame.
+    /// </summary>
+    public Point GetScrollOffset(string key) => _scrollOffsets.GetValueOrDefault(key);
+
+    public void SetScrollOffset(string key, Point offset) =>
+        _scrollOffsets[key] = ClampOffset(key, offset);
+
+    /// <summary>
+    /// Records the maximum scroll offset for a container (computed during
+    /// layout/prepaint from its content extent), clamps the stored offset
+    /// into range, and returns the effective offset to apply this frame.
+    /// </summary>
+    internal Point RegisterScrollExtent(string key, Point maxOffset)
+    {
+        _maxScrollOffsets[key] = new Point(Math.Max(0, maxOffset.X), Math.Max(0, maxOffset.Y));
+        var clamped = ClampOffset(key, GetScrollOffset(key));
+        _scrollOffsets[key] = clamped;
+        return clamped;
+    }
+
+    private Point ClampOffset(string key, Point offset)
+    {
+        if (!_maxScrollOffsets.TryGetValue(key, out var max))
+        {
+            return new Point(Math.Max(0, offset.X), Math.Max(0, offset.Y));
+        }
+
+        return new Point(
+            Math.Clamp(offset.X, 0, max.X),
+            Math.Clamp(offset.Y, 0, max.Y));
+    }
+
     public Hitbox InsertHitbox(
         Bounds bounds,
         Bounds contentMask,
@@ -88,9 +130,11 @@ public sealed class Window : IDisposable
         Action<MouseDownEvent>? onMouseDown,
         Action? onClick,
         Action<MouseMoveEvent>? onDrag = null,
-        Action<MouseUpEvent>? onDragEnd = null)
+        Action<MouseUpEvent>? onDragEnd = null,
+        string? scrollKey = null,
+        Action<ScrollWheelEvent>? onScrollWheel = null)
     {
-        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd);
+        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd, scrollKey, onScrollWheel);
         _hitboxes.Add(hitbox);
         return hitbox;
     }
@@ -166,6 +210,34 @@ public sealed class Window : IDisposable
             _activeDragHitbox = null;
             hitbox.OnDragEnd?.Invoke(evt);
             Refresh();
+        }
+    }
+
+    private void HandleScrollWheel(ScrollWheelEvent evt)
+    {
+        // Topmost scroll container under the pointer wins; non-scrollable
+        // hitboxes (tiles, buttons) are skipped so wheel-over-content still
+        // scrolls the enclosing container.
+        for (var i = _hitboxes.Count - 1; i >= 0; i--)
+        {
+            var hb = _hitboxes[i];
+            if (hb.ScrollKey is null)
+            {
+                continue;
+            }
+
+            if (!hb.Bounds.Contains(evt.Position) || !hb.ContentMask.Contains(evt.Position))
+            {
+                continue;
+            }
+
+            var current = GetScrollOffset(hb.ScrollKey);
+            SetScrollOffset(hb.ScrollKey, new Point(
+                current.X - (evt.Delta.X * WheelPixelsPerUnit),
+                current.Y - (evt.Delta.Y * WheelPixelsPerUnit)));
+            hb.OnScrollWheel?.Invoke(evt);
+            Refresh();
+            break;
         }
     }
 
