@@ -158,8 +158,23 @@ public sealed class ShellInputIntegrationTests
         public void SimulateKeyDown(Keystroke keystroke) =>
             KeyDown?.Invoke(new KeyDownEvent(keystroke, false));
 
+        public void SimulateKeyUp(Keystroke keystroke) =>
+            KeyUp?.Invoke(new KeyUpEvent(keystroke));
+
         public void SimulateTextInput(string text) =>
             TextInput?.Invoke(new TextInputEvent(text, new Modifiers()));
+
+        public void SimulateMouseMove(Point position) =>
+            MouseMove?.Invoke(new MouseMoveEvent(position, null, new Modifiers()));
+
+        public void SimulateScroll(Point position, Point delta) =>
+            ScrollWheel?.Invoke(new ScrollWheelEvent(position, delta, new Modifiers()));
+
+        public void SimulateResize(float width, float height)
+        {
+            ViewportSize = new Size(width, height);
+            Resized?.Invoke(ViewportSize, ScaleFactor);
+        }
     }
 
     private sealed class TestRenderBackend : IRenderBackend
