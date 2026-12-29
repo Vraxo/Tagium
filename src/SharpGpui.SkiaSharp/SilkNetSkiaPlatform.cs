@@ -23,6 +23,8 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
     private IInputContext? _input;
     private GL? _gl;
     private uint _texture;
+    private int _textureWidth;
+    private int _textureHeight;
     private uint _vao;
     private uint _vbo;
     private uint _program;
@@ -284,16 +286,36 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
             return;
 
         gl.BindTexture(TextureTarget.Texture2D, _texture);
-        gl.TexImage2D(
-            TextureTarget.Texture2D,
-            0,
-            InternalFormat.Rgba8,
-            (uint)pixmap.Width,
-            (uint)pixmap.Height,
-            0,
-            PixelFormat.Bgra,
-            PixelType.UnsignedByte,
-            (void*)pixels);
+        if (pixmap.Width == _textureWidth && pixmap.Height == _textureHeight)
+        {
+            // Same-size upload: update in place instead of reallocating the
+            // texture storage on every frame.
+            gl.TexSubImage2D(
+                TextureTarget.Texture2D,
+                0,
+                0,
+                0,
+                (uint)pixmap.Width,
+                (uint)pixmap.Height,
+                PixelFormat.Bgra,
+                PixelType.UnsignedByte,
+                (void*)pixels);
+        }
+        else
+        {
+            gl.TexImage2D(
+                TextureTarget.Texture2D,
+                0,
+                InternalFormat.Rgba8,
+                (uint)pixmap.Width,
+                (uint)pixmap.Height,
+                0,
+                PixelFormat.Bgra,
+                PixelType.UnsignedByte,
+                (void*)pixels);
+            _textureWidth = pixmap.Width;
+            _textureHeight = pixmap.Height;
+        }
     }
 
     private static uint CompileShader(GL gl, ShaderType type, string source)

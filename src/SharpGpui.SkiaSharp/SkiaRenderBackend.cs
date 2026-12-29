@@ -9,36 +9,62 @@ public sealed class SkiaTextSystem : ITextSystem, IDisposable
 {
     private readonly Dictionary<(string Family, FontWeight Weight), SKTypeface> _typefaceCache = [];
 
+    // Creating an SKFont allocates a new scaler context for (typeface, size).
+    // Layout measures every text node and painting draws every text run on
+    // every frame, so per-call font creation dominated click latency.
+    // Fonts are shared for the lifetime of this text system; callers must not
+    // dispose instances returned by CreateFont.
+    private readonly Dictionary<(string Family, float Size, FontWeight Weight), SKFont> _fontCache = [];
+
+    private readonly Dictionary<(string Text, float Size, string Family, FontWeight Weight), Size> _measureCache = [];
+
     public Size MeasureText(string text, float fontSize, string fontFamily, FontWeight weight, float? maxWidth = null)
     {
         if (string.IsNullOrEmpty(text))
             return new Size(0, GetLineHeight(fontSize, fontFamily, weight));
 
-        using var font = CreateFont(fontFamily, fontSize, weight);
-        var width = font.MeasureText(text);
-        if (maxWidth.HasValue && width > maxWidth.Value)
-            width = maxWidth.Value;
+        var key = (text, fontSize, fontFamily, weight);
+        if (!_measureCache.TryGetValue(key, out var measured))
+        {
+            var font = CreateFont(fontFamily, fontSize, weight);
+            var metrics = font.Metrics;
+            var height = MathF.Max(fontSize * 1.25f, metrics.Descent - metrics.Ascent);
+            measured = new Size(font.MeasureText(text), height);
 
-        var metrics = font.Metrics;
-        var height = MathF.Max(fontSize * 1.25f, metrics.Descent - metrics.Ascent);
-        return new Size(width, height);
+            if (_measureCache.Count > 8192)
+            {
+                _measureCache.Clear();
+            }
+            _measureCache[key] = measured;
+        }
+
+        var width = maxWidth.HasValue && measured.Width > maxWidth.Value
+            ? maxWidth.Value
+            : measured.Width;
+        return new Size(width, measured.Height);
     }
 
     public float GetLineHeight(float fontSize, string fontFamily, FontWeight weight)
     {
-        using var font = CreateFont(fontFamily, fontSize, weight);
+        var font = CreateFont(fontFamily, fontSize, weight);
         var metrics = font.Metrics;
         return MathF.Max(fontSize * 1.25f, metrics.Descent - metrics.Ascent);
     }
 
     internal SKFont CreateFont(string fontFamily, float fontSize, FontWeight weight)
     {
+        var key = (fontFamily, fontSize, weight);
+        if (_fontCache.TryGetValue(key, out var cached))
+            return cached;
+
         var typeface = GetTypeface(fontFamily, weight);
-        return new SKFont(typeface, fontSize)
+        var font = new SKFont(typeface, fontSize)
         {
             Subpixel = true,
             Edging = SKFontEdging.Antialias
         };
+        _fontCache[key] = font;
+        return font;
     }
 
     private SKTypeface GetTypeface(string fontFamily, FontWeight weight)
@@ -67,11 +93,18 @@ public sealed class SkiaTextSystem : ITextSystem, IDisposable
 
     public void Dispose()
     {
+        foreach (var font in _fontCache.Values)
+        {
+            font.Dispose();
+        }
+        _fontCache.Clear();
+
         foreach (var tf in _typefaceCache.Values)
         {
             tf.Dispose();
         }
         _typefaceCache.Clear();
+        _measureCache.Clear();
     }
 }
 
@@ -83,6 +116,7 @@ public sealed class SkiaRenderBackend : IRenderBackend
 {
     private readonly SkiaTextSystem _textSystem = new();
     private readonly Dictionary<string, SKImage> _imageCache = [];
+    private readonly SKPaint _textPaint = new() { IsAntialias = true };
     private SKSurface? _surface;
     private int _width = 1;
     private int _height = 1;
@@ -158,6 +192,9 @@ public sealed class SkiaRenderBackend : IRenderBackend
 
     private static void DrawShadow(SKCanvas canvas, ShadowPrimitive shadow)
     {
+        if (IsFullyClipped(shadow.Bounds, shadow.ContentMask))
+            return;
+
         canvas.Save();
         canvas.ClipRect(ToSKRect(shadow.ContentMask));
 
@@ -182,6 +219,9 @@ public sealed class SkiaRenderBackend : IRenderBackend
 
     private static void DrawQuad(SKCanvas canvas, QuadPrimitive quad)
     {
+        if (IsFullyClipped(quad.Bounds, quad.ContentMask))
+            return;
+
         canvas.Save();
         canvas.ClipRect(ToSKRect(quad.ContentMask));
 
@@ -217,6 +257,11 @@ public sealed class SkiaRenderBackend : IRenderBackend
 
     private void DrawImage(SKCanvas canvas, ImagePrimitive img)
     {
+        // Skip before resolving/decoding so below-the-fold thumbnails in
+        // scroll containers cost nothing until they scroll into view.
+        if (IsFullyClipped(img.Bounds, img.ContentMask))
+            return;
+
         var skImage = ResolveImage(img);
         if (skImage is null) return;
 
@@ -232,20 +277,23 @@ public sealed class SkiaRenderBackend : IRenderBackend
 
     private void DrawTextRun(SKCanvas canvas, TextRunPrimitive run)
     {
+        // Text runs carry no bounds; cull by origin point against the mask.
+        if (!run.ContentMask.Size.IsEmpty && !run.ContentMask.Contains(run.Origin))
+            return;
+
         canvas.Save();
         canvas.ClipRect(ToSKRect(run.ContentMask));
 
-        using var font = _textSystem.CreateFont(run.FontFamily, run.FontSize, run.Weight);
-        using var paint = new SKPaint
-        {
-            Color = ToSKColor(run.Color),
-            IsAntialias = true
-        };
+        var font = _textSystem.CreateFont(run.FontFamily, run.FontSize, run.Weight);
+        _textPaint.Color = ToSKColor(run.Color);
 
         var baselineY = run.Origin.Y - font.Metrics.Ascent;
-        canvas.DrawText(run.Text, run.Origin.X, baselineY, SKTextAlign.Left, font, paint);
+        canvas.DrawText(run.Text, run.Origin.X, baselineY, SKTextAlign.Left, font, _textPaint);
         canvas.Restore();
     }
+
+    private static bool IsFullyClipped(Bounds bounds, Bounds contentMask) =>
+        !contentMask.Size.IsEmpty && bounds.Intersect(contentMask).Size.IsEmpty;
 
     private SKImage? ResolveImage(ImagePrimitive img)
     {
@@ -264,10 +312,44 @@ public sealed class SkiaRenderBackend : IRenderBackend
                 decoded = SKImage.FromEncodedData(data);
         }
 
+        if (decoded is not null)
+        {
+            // Cache a downscaled copy: drawing a full-resolution photo scaled
+            // down to a thumbnail on every frame (CPU canvas) dominated
+            // per-frame cost. Largest display size in consumers is the
+            // ~300px inspector preview (x2 DPI = ~600 device px).
+            var scaled = DownscaleForCache(decoded, MaxCachedImageDimension);
+            if (!ReferenceEquals(scaled, decoded))
+            {
+                decoded.Dispose();
+                decoded = scaled;
+            }
+        }
+
         if (decoded is not null && img.SourcePath is not null)
             _imageCache[img.SourcePath] = decoded;
 
         return decoded;
+    }
+
+    private const int MaxCachedImageDimension = 768;
+
+    private static SKImage DownscaleForCache(SKImage image, int maxDimension)
+    {
+        int largest = Math.Max(image.Width, image.Height);
+        if (largest <= maxDimension)
+            return image;
+
+        float scale = maxDimension / (float)largest;
+        int width = Math.Max(1, (int)MathF.Round(image.Width * scale));
+        int height = Math.Max(1, (int)MathF.Round(image.Height * scale));
+
+        using var bitmap = new SKBitmap(width, height);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.DrawImage(image, new SKRect(0, 0, width, height));
+        }
+        return SKImage.FromBitmap(bitmap);
     }
 
     private static SKRect ToSKRect(Bounds b) => new(b.Left, b.Top, b.Right, b.Bottom);
@@ -301,6 +383,7 @@ public sealed class SkiaRenderBackend : IRenderBackend
             img.Dispose();
         }
         _imageCache.Clear();
+        _textPaint.Dispose();
         _surface?.Dispose();
         _textSystem.Dispose();
     }
