@@ -45,6 +45,13 @@ public sealed class Div : IElement
     private readonly List<Size> _childMeasuredSizes = [];
     private Bounds _bounds;
     private Bounds _contentMask;
+    private ScrollbarMetrics? _verticalScrollbar;
+    private ScrollbarMetrics? _horizontalScrollbar;
+    private ScrollbarStyle? _scrollbarStyle;
+    private Hsla _scrollbarTrackColor;
+    private Hsla _scrollbarThumbColor;
+    private Hsla _scrollbarHoverColor;
+    private Hsla _scrollbarActiveColor;
 
     public Style Style { get; } = new();
     public Action? ClickHandler { get; private set; }
@@ -173,6 +180,9 @@ public sealed class Div : IElement
     {
         _bounds = bounds;
         _contentMask = contentMask;
+        _verticalScrollbar = null;
+        _horizontalScrollbar = null;
+        _scrollbarStyle = null;
 
         if (Style.Display == DisplayMode.None)
             return;
@@ -195,10 +205,20 @@ public sealed class Div : IElement
         if (_children.Count == 0)
             return;
 
+        if (Style.Overflow == OverflowMode.Scroll && ScrollKey is not null)
+        {
+            _scrollbarStyle = Style.Scrollbar ?? window.DefaultScrollbarStyle ?? new ScrollbarStyle();
+            var scrollbarTextColor = Style.TextColor ?? inheritedTextColor;
+            _scrollbarTrackColor = _scrollbarStyle.TrackColor ?? Style.Background ?? window.BackgroundColor;
+            _scrollbarThumbColor = _scrollbarStyle.ThumbColor ??
+                (Style.BorderColor ?? scrollbarTextColor.Alpha(0.45f));
+            _scrollbarHoverColor = _scrollbarStyle.HoverColor ?? scrollbarTextColor;
+            _scrollbarActiveColor = _scrollbarStyle.ActiveColor ?? Hsla.FromHex(0x42A5F5);
+        }
+
         var isRow = Style.FlexDirection is FlexDirection.Row or FlexDirection.RowReverse;
         var totalGap = _children.Count > 1 ? Style.Gap * (_children.Count - 1) : 0f;
         var mainTotal = isRow ? inner.Width : inner.Height;
-        var crossTotal = isRow ? inner.Height : inner.Width;
 
         float fixedMain = 0;
         float totalGrow = 0;
@@ -245,40 +265,163 @@ public sealed class Div : IElement
         };
 
         var scrollOffset = ResolveScrollOffset(window, usedMain, inner, isRow);
+        var contentInner = inner;
+        if (_verticalScrollbar is { } vertical)
+        {
+            contentInner = Bounds.FromXYWH(
+                inner.Left,
+                inner.Top,
+                MathF.Max(0, inner.Width - vertical.Track.Width),
+                inner.Height);
+        }
+        if (_horizontalScrollbar is { } horizontal)
+        {
+            contentInner = Bounds.FromXYWH(
+                contentInner.Left,
+                contentInner.Top,
+                contentInner.Width,
+                MathF.Max(0, contentInner.Height - horizontal.Track.Height));
+        }
 
+        var hasScrollbar = _verticalScrollbar is not null || _horizontalScrollbar is not null;
+        if (hasScrollbar)
+        {
+            childMask = childMask.Intersect(contentInner);
+        }
+
+        var contentCrossTotal = isRow ? contentInner.Height : contentInner.Width;
         for (var i = 0; i < _children.Count; i++)
         {
             var childMain = childMains[i];
             var measuredCross = isRow ? _childMeasuredSizes[i].Height : _childMeasuredSizes[i].Width;
-            var childCross = Style.AlignItems == AlignItems.Stretch ? crossTotal : measuredCross;
+            var childCross = Style.AlignItems == AlignItems.Stretch
+                ? contentCrossTotal
+                : hasScrollbar ? MathF.Min(measuredCross, contentCrossTotal) : measuredCross;
 
             var crossOffset = Style.AlignItems switch
             {
-                AlignItems.Center => (crossTotal - childCross) * 0.5f,
-                AlignItems.End => crossTotal - childCross,
+                AlignItems.Center => (contentCrossTotal - childCross) * 0.5f,
+                AlignItems.End => contentCrossTotal - childCross,
                 _ => 0f
             };
 
             var childBounds = isRow
-                ? Bounds.FromXYWH(inner.Left + cursorMain - scrollOffset.X, inner.Top + crossOffset, childMain, childCross)
-                : Bounds.FromXYWH(inner.Left + crossOffset, inner.Top + cursorMain - scrollOffset.Y, childCross, childMain);
+                ? Bounds.FromXYWH(contentInner.Left + cursorMain - scrollOffset.X, contentInner.Top + crossOffset, childMain, childCross)
+                : Bounds.FromXYWH(contentInner.Left + crossOffset, contentInner.Top + cursorMain - scrollOffset.Y, childCross, childMain);
 
             _children[i].Prepaint(window, childBounds, childMask, textColor, fontSize, fontFamily, fontWeight);
             cursorMain += childMain + Style.Gap + extraGap;
         }
+
+        // Scrollbar hitboxes are registered last so they win hit-testing over
+        // rows underneath the gutter.
+        InsertScrollbarHitbox(window, _verticalScrollbar);
+        InsertScrollbarHitbox(window, _horizontalScrollbar);
     }
 
     private Point ResolveScrollOffset(Window window, float contentMainSize, Bounds inner, bool isRow)
     {
+        _verticalScrollbar = null;
+        _horizontalScrollbar = null;
         if (Style.Overflow != OverflowMode.Scroll || ScrollKey is null)
         {
             return Point.Zero;
         }
 
         var maxOffset = isRow
-            ? new Point(Math.Max(0, contentMainSize - inner.Width), 0)
-            : new Point(0, Math.Max(0, contentMainSize - inner.Height));
-        return window.RegisterScrollExtent(ScrollKey, maxOffset);
+            ? new Point(MathF.Max(0, contentMainSize - inner.Width), 0)
+            : new Point(0, MathF.Max(0, contentMainSize - inner.Height));
+        var offset = window.RegisterScrollExtent(ScrollKey, maxOffset);
+        var viewport = isRow ? inner.Width : inner.Height;
+        if (viewport > 0 && contentMainSize > viewport)
+        {
+            var metrics = CreateScrollbarMetrics(
+                inner,
+                contentMainSize,
+                !isRow,
+                offset,
+                _scrollbarStyle ?? new ScrollbarStyle());
+            if (isRow)
+            {
+                _horizontalScrollbar = metrics;
+            }
+            else
+            {
+                _verticalScrollbar = metrics;
+            }
+        }
+
+        return offset;
+    }
+
+    private ScrollbarMetrics? CreateScrollbarMetrics(
+        Bounds inner,
+        float contentSize,
+        bool isVertical,
+        Point offset,
+        ScrollbarStyle style)
+    {
+        var viewport = isVertical ? inner.Height : inner.Width;
+        var availableThickness = isVertical ? _bounds.Width : _bounds.Height;
+        var thickness = MathF.Min(MathF.Max(0, style.Width), availableThickness);
+        if (thickness <= 0 || viewport <= 0 || contentSize <= viewport ||
+            !float.IsFinite(contentSize) || !float.IsFinite(viewport))
+        {
+            return null;
+        }
+
+        var track = isVertical
+            ? Bounds.FromXYWH(_bounds.Right - thickness, _bounds.Top, thickness, _bounds.Height)
+            : Bounds.FromXYWH(_bounds.Left, _bounds.Bottom - thickness, _bounds.Width, thickness);
+        var visibleTrack = _contentMask.Size.IsEmpty ? track : _contentMask.Intersect(track);
+        var trackLength = isVertical ? track.Height : track.Width;
+        if (trackLength <= 0 || visibleTrack.Size.IsEmpty)
+        {
+            return null;
+        }
+
+        var maxOffset = MathF.Max(0, contentSize - viewport);
+        var axisOffset = isVertical ? offset.Y : offset.X;
+        var thumbLength = MathF.Min(
+            trackLength,
+            MathF.Max(MathF.Min(24f, trackLength), trackLength * viewport / contentSize));
+        var thumbTravel = MathF.Max(0, trackLength - thumbLength);
+        var thumbOffset = maxOffset > 0 ? axisOffset / maxOffset * thumbTravel : 0;
+        var thumb = isVertical
+            ? Bounds.FromXYWH(track.Left, track.Top + thumbOffset, track.Width, thumbLength)
+            : Bounds.FromXYWH(track.Left + thumbOffset, track.Top, thumbLength, track.Height);
+
+        return new ScrollbarMetrics(
+            track,
+            thumb,
+            isVertical,
+            contentSize,
+            viewport,
+            maxOffset,
+            axisOffset);
+    }
+
+    private void InsertScrollbarHitbox(Window window, ScrollbarMetrics? scrollbar)
+    {
+        if (scrollbar is not { } metrics || ScrollKey is not { } key)
+        {
+            return;
+        }
+
+        var mask = _contentMask.Size.IsEmpty ? metrics.Track : _contentMask.Intersect(metrics.Track);
+        if (mask.Size.IsEmpty)
+        {
+            return;
+        }
+
+        window.InsertHitbox(
+            metrics.Track,
+            mask,
+            CursorStyle.Default,
+            null,
+            null,
+            scrollKey: key,
+            scrollbar: metrics);
     }
 
     public void Paint(Window window, Scene scene)
@@ -311,7 +454,89 @@ public sealed class Div : IElement
         {
             child.Paint(window, scene);
         }
+
+        PaintScrollbars(window, scene);
     }
+
+    private void PaintScrollbars(Window window, Scene scene)
+    {
+        if (_verticalScrollbar is { } vertical)
+        {
+            PaintScrollbar(window, scene, vertical);
+        }
+        if (_horizontalScrollbar is { } horizontal)
+        {
+            PaintScrollbar(window, scene, horizontal);
+        }
+    }
+
+    private void PaintScrollbar(Window window, Scene scene, ScrollbarMetrics metrics)
+    {
+        if (ScrollKey is not { } key)
+        {
+            return;
+        }
+
+        var style = _scrollbarStyle ?? new ScrollbarStyle();
+        var thumbColor = window.IsScrollbarActive(key)
+            ? _scrollbarActiveColor
+            : window.IsScrollbarHovered(key) ? _scrollbarHoverColor : _scrollbarThumbColor;
+        var noBorder = Edges<float>.All(0);
+        var noRadii = Corners<float>.All(0);
+
+        scene.InsertQuad(
+            metrics.Track,
+            _contentMask,
+            noRadii,
+            _scrollbarTrackColor,
+            noBorder,
+            Hsla.Transparent);
+
+        var outerRadius = ScrollbarRadius(style, metrics.Thumb);
+        var border = MathF.Max(0, MathF.Min(
+            style.ThumbBorder,
+            MathF.Min(metrics.Thumb.Width, metrics.Thumb.Height) * 0.5f));
+        if (border <= 0)
+        {
+            scene.InsertQuad(
+                metrics.Thumb,
+                _contentMask,
+                Corners<float>.All(outerRadius),
+                thumbColor,
+                noBorder,
+                Hsla.Transparent);
+            return;
+        }
+
+        // The outer quad supplies the Blazor-style border; the inset quad is
+        // the actual thumb color. A transparent track therefore produces the
+        // same padding-box effect as the Windows 11 CSS scrollbar.
+        scene.InsertQuad(
+            metrics.Thumb,
+            _contentMask,
+            Corners<float>.All(outerRadius),
+            _scrollbarTrackColor,
+            noBorder,
+            Hsla.Transparent);
+        var innerThumb = Bounds.FromXYWH(
+            metrics.Thumb.Left + border,
+            metrics.Thumb.Top + border,
+            MathF.Max(0, metrics.Thumb.Width - border * 2),
+            MathF.Max(0, metrics.Thumb.Height - border * 2));
+        if (innerThumb.Width > 0 && innerThumb.Height > 0)
+        {
+            scene.InsertQuad(
+                innerThumb,
+                _contentMask,
+                Corners<float>.All(MathF.Max(0, outerRadius - border)),
+                thumbColor,
+                noBorder,
+                Hsla.Transparent);
+        }
+    }
+
+    private static float ScrollbarRadius(ScrollbarStyle style, Bounds bounds) =>
+        MathF.Min(MathF.Max(0, style.ThumbRadius), MathF.Min(bounds.Width, bounds.Height) * 0.5f);
 
     private static float? ResolveLength(Length length, float parentSize) => length.Unit switch
     {
@@ -474,6 +699,31 @@ public static class DivExtensions
     public static Div OverflowHidden(this Div d) { d.Style.Overflow = OverflowMode.Hidden; return d; }
     public static Div OverflowScroll(this Div d) { d.Style.Overflow = OverflowMode.Scroll; return d; }
     public static Div ScrollKey(this Div d, string key) { d.ScrollKey = key; return d; }
+    public static Div Scrollbars(this Div d, ScrollbarStyle style)
+    {
+        d.Style.Scrollbar = style ?? throw new ArgumentNullException(nameof(style));
+        return d;
+    }
+    public static Div Scrollbars(
+        this Div d,
+        float width = 12f,
+        Hsla? trackColor = null,
+        Hsla? thumbColor = null,
+        Hsla? hoverColor = null,
+        Hsla? activeColor = null,
+        float thumbBorder = 3f,
+        float thumbRadius = 4f)
+    {
+        d.Style.Scrollbar = new ScrollbarStyle(
+            width,
+            trackColor,
+            thumbColor,
+            hoverColor,
+            activeColor,
+            thumbBorder,
+            thumbRadius);
+        return d;
+    }
     public static Div CursorPointer(this Div d) { d.Style.Cursor = CursorStyle.Pointer; return d; }
     public static Div CursorColResize(this Div d) { d.Style.Cursor = CursorStyle.ColResize; return d; }
 }

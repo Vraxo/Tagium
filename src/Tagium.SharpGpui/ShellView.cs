@@ -251,6 +251,7 @@ public sealed class ShellView : IRender
         window.BackgroundColor = bgColor;
         window.DefaultTextColor = textColor;
         window.Appearance = _darkTheme ? WindowAppearance.Dark : WindowAppearance.Light;
+        window.DefaultScrollbarStyle = CreateScrollbarStyle(bgColor, borderColor, textMuted, primary);
 
         var filtered = GetFilteredFiles();
 
@@ -276,6 +277,41 @@ public sealed class ShellView : IRender
             .Child(BuildSplitter(left: false, borderColor, primary))
             // 3. Right inspector-panel (resizable, --panel-bg)
             .Child(BuildInspectorPanel(panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint));
+    }
+
+    private ScrollbarStyle CreateScrollbarStyle(
+        Hsla background,
+        Hsla borderColor,
+        Hsla textMuted,
+        Hsla primary)
+    {
+        return _sidebar.ActiveInterfaceStyle switch
+        {
+            InterfaceStyle.Windows11 => new ScrollbarStyle(
+                Width: 12,
+                TrackColor: Hsla.Transparent,
+                ThumbColor: textMuted.Alpha(0.72f),
+                HoverColor: textMuted,
+                ActiveColor: primary,
+                ThumbBorder: 3,
+                ThumbRadius: 999),
+            InterfaceStyle.MacOS => new ScrollbarStyle(
+                Width: 10,
+                TrackColor: background,
+                ThumbColor: borderColor,
+                HoverColor: textMuted,
+                ActiveColor: primary,
+                ThumbBorder: 3,
+                ThumbRadius: 10),
+            _ => new ScrollbarStyle(
+                Width: 12,
+                TrackColor: background,
+                ThumbColor: borderColor,
+                HoverColor: textMuted,
+                ActiveColor: primary,
+                ThumbBorder: 3,
+                ThumbRadius: 4)
+        };
     }
 
     // Mirrors the Blazor splitter (MainLayout .splitter + layout.js): a 1px
@@ -1117,6 +1153,9 @@ public sealed class ShellView : IRender
                     .WFull()
                     .P(12)
                     .Gap(12)
+                    .OverflowScroll()
+                    .ScrollKey("inspector")
+                    .Scrollbars(CreateScrollbarStyle(panelBg, borderColor, textMuted, primary))
                     // Preview matte (--media-bg)
                     .Child(
                         Div()
