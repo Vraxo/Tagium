@@ -44,6 +44,51 @@ public sealed class ShellInputIntegrationTests
         });
     }
 
+    [Fact]
+    public void SidebarView_FocusesEditsAndClearsThroughPlatformEvents()
+    {
+        using var platform = new TestPlatform();
+        using var app = new GpuiApp(platform);
+        var shell = new ShellView();
+        app.OnKeyDown(shell.HandleKeyDown);
+        app.OnTextInput(shell.HandleTextInput);
+        app.OnFocusChanged(shell.HandleFocusChanged);
+
+        app.Run(_ =>
+        {
+            var window = app.OpenWindow(
+                new WindowOptions(Width: 1280, Height: 800),
+                _ => shell);
+            window.RenderFrame();
+            var sidebar = GetField<SidebarView>(shell, "_sidebar");
+            typeof(SidebarView)
+                .GetMethod("ToggleTagSearch", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(sidebar, new object?[] { window });
+            window.RenderFrame();
+
+            var platformWindow = (TestPlatformWindow)window.PlatformWindow;
+            var hitboxes = GetField<List<Hitbox>>(window, "_hitboxes");
+            var tagHitbox = hitboxes.Single(hitbox =>
+                hitbox.FocusHandle is not null && hitbox.Bounds.Left < 250);
+            platformWindow.SimulateClick(new Point(
+                tagHitbox.Bounds.Left + 35,
+                tagHitbox.Bounds.Top + tagHitbox.Bounds.Height / 2));
+
+            var editor = GetField<TextEditingState>(sidebar, "_tagFilterEditor");
+            platformWindow.SimulateTextInput("rock");
+            editor.Text.Should().Be("rock");
+
+            platformWindow.SimulateKeyDown(new Keystroke("Home", new Modifiers()));
+            platformWindow.SimulateKeyDown(new Keystroke("Delete", new Modifiers()));
+            editor.Text.Should().Be("ock");
+
+            platformWindow.SimulateKeyDown(new Keystroke("Escape", new Modifiers()));
+            editor.Text.Should().BeEmpty();
+            sidebar.IsTagSearchOpen.Should().BeFalse();
+            window.FocusedHandle.Should().BeNull();
+        });
+    }
+
     private static ShellNavigationState GetNavigation(ShellView shell) =>
         GetField<ShellNavigationState>(shell, "_navigation");
 
