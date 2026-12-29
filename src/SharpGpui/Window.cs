@@ -130,7 +130,7 @@ public sealed class Window : IDisposable
         {
             _deferredActions.Enqueue(action);
         }
-        RequestFrame();
+        Refresh();
     }
 
     /// <summary>
