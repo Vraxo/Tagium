@@ -223,6 +223,7 @@ public sealed class TagiumShellView : IRender
 
         window.BackgroundColor = bgColor;
         window.DefaultTextColor = textColor;
+        window.Appearance = _darkTheme ? WindowAppearance.Dark : WindowAppearance.Light;
 
         var filtered = GetFilteredFiles();
 

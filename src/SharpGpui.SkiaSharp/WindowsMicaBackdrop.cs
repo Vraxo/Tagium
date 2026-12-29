@@ -39,7 +39,7 @@ internal static class WindowsMicaBackdrop
             int frameResult = DwmExtendFrameIntoClientArea(windowHandle, ref margins);
             if (frameResult < 0)
             {
-                Debug.WriteLine($"SharpGpui: DwmExtendFrameIntoClientArea failed. HRESULT 0x{frameResult:X8}");
+                Console.WriteLine($"[SharpGpui] DwmExtendFrameIntoClientArea failed. HRESULT 0x{frameResult:X8}");
             }
 
             int backdropType = DwmsbtMainWindow;
@@ -51,7 +51,7 @@ internal static class WindowsMicaBackdrop
 
             if (backdropResult < 0)
             {
-                Debug.WriteLine($"SharpGpui: DwmSetWindowAttribute (Mica) failed. HRESULT 0x{backdropResult:X8}");
+                Console.WriteLine($"[SharpGpui] DwmSetWindowAttribute (Mica) failed. HRESULT 0x{backdropResult:X8}");
             }
 
             return frameResult >= 0 && backdropResult >= 0;
@@ -59,6 +59,42 @@ internal static class WindowsMicaBackdrop
         catch (Exception ex)
         {
             Debug.WriteLine($"SharpGpui: applying Mica backdrop failed. {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Sets DWMWA_USE_IMMERSIVE_DARK_MODE so the native title bar follows the
+    /// app's appearance instead of the system theme. Without this the title
+    /// bar stays light-themed (white) even in a dark app, with or without
+    /// the Mica backdrop. Attribute 20 on Windows 10 20H1+/11; 19 before.
+    /// </summary>
+    public static bool SetImmersiveDarkMode(IntPtr windowHandle, bool dark)
+    {
+        if (windowHandle == IntPtr.Zero || !OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        try
+        {
+            int value = dark ? 1 : 0;
+            int result = DwmSetWindowAttribute(windowHandle, 20, ref value, sizeof(int));
+            if (result < 0)
+            {
+                result = DwmSetWindowAttribute(windowHandle, 19, ref value, sizeof(int));
+            }
+
+            if (result < 0)
+            {
+                Console.WriteLine($"[SharpGpui] DwmSetWindowAttribute (immersive dark mode) failed. HRESULT 0x{result:X8}");
+            }
+
+            return result >= 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[SharpGpui] applying immersive dark mode failed. {ex.Message}");
             return false;
         }
     }

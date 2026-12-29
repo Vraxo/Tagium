@@ -67,7 +67,7 @@ public interface IPlatformWindow : IDisposable
     Size ViewportSize { get; }
     float ScaleFactor { get; }
     string Title { get; set; }
-    WindowAppearance Appearance { get; }
+    WindowAppearance Appearance { get; set; }
     IRenderBackend RenderBackend { get; }
 
     event Action? FrameRequested;

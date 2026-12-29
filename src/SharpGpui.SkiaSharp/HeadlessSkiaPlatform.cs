@@ -14,7 +14,7 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
     public Size ViewportSize => _viewportSize;
     public float ScaleFactor => _scaleFactor;
     public string Title { get; set; }
-    public WindowAppearance Appearance { get; }
+    public WindowAppearance Appearance { get; set; }
     public IRenderBackend RenderBackend => _backend;
     public SkiaRenderBackend SkiaBackend => _backend;
 
