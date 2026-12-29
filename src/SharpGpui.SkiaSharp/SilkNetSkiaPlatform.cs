@@ -124,6 +124,11 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
         }
 
         _needsRedraw = true;
+
+        // Windows 11: give the native title bar/frame the Mica material,
+        // like the Blazor app's WindowsMicaWindow. No-op elsewhere.
+        _ = WindowsMicaBackdrop.TryApply(
+            WindowsMicaBackdrop.ResolveCurrentProcessWindowHandle(_window.Title));
     }
 
     private void OnRender(double deltaSeconds)
