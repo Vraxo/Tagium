@@ -40,7 +40,19 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
         get => _window.Title;
         set => _window.Title = value;
     }
-    public WindowAppearance Appearance { get; }
+    private WindowAppearance _appearance;
+
+    public WindowAppearance Appearance
+    {
+        get => _appearance;
+        set
+        {
+            if (_appearance == value)
+                return;
+            _appearance = value;
+            ApplyWindowsTitleBar();
+        }
+    }
     public IRenderBackend RenderBackend => _backend;
     public SkiaRenderBackend SkiaBackend => _backend;
 
@@ -55,7 +67,7 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
 
     public SilkNetSkiaWindow(GpuiWindowOptions options)
     {
-        Appearance = options.Appearance;
+        _appearance = options.Appearance;
         _viewportSize = new Size(options.Width, options.Height);
         _backend = new SkiaRenderBackend((int)options.Width, (int)options.Height, 1f);
 
@@ -125,10 +137,16 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
 
         _needsRedraw = true;
 
-        // Windows 11: give the native title bar/frame the Mica material,
-        // like the Blazor app's WindowsMicaWindow. No-op elsewhere.
-        _ = WindowsMicaBackdrop.TryApply(
-            WindowsMicaBackdrop.ResolveCurrentProcessWindowHandle(_window.Title));
+        // Windows: Mica backdrop + immersive dark/light title bar following
+        // the app appearance, like the Blazor app. No-op elsewhere.
+        ApplyWindowsTitleBar();
+    }
+
+    private void ApplyWindowsTitleBar()
+    {
+        var hwnd = WindowsMicaBackdrop.ResolveCurrentProcessWindowHandle(_window.Title);
+        _ = WindowsMicaBackdrop.TryApply(hwnd);
+        _ = WindowsMicaBackdrop.SetImmersiveDarkMode(hwnd, _appearance == WindowAppearance.Dark);
     }
 
     private void OnRender(double deltaSeconds)

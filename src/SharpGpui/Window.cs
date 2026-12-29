@@ -48,7 +48,11 @@ public sealed class Window : IDisposable
     public Scene Scene => _scene;
     public Size ViewportSize => _platformWindow.ViewportSize;
     public float ScaleFactor => _platformWindow.ScaleFactor;
-    public WindowAppearance Appearance => _platformWindow.Appearance;
+    public WindowAppearance Appearance
+    {
+        get => _platformWindow.Appearance;
+        set => _platformWindow.Appearance = value;
+    }
     public Hsla BackgroundColor { get; set; } = Hsla.FromHex(0x111114);
     public Point MousePosition { get; private set; }
     public FocusHandle? FocusedHandle { get; private set; }
