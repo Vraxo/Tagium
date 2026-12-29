@@ -148,7 +148,7 @@ public class DatabaseManager
 
     private void MigrateSchema()
     {
-        _logger.LogInformation("Checking schema migrations...");
+        _logger.LogDebug("Checking schema migrations...");
         using SqliteConnection conn = GetConnection();
         string[] columns = ["Size", "ModifiedTime", "Rating", "Title", "Description"];
         foreach (string col in columns)
