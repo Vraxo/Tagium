@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<RootNamespace>SharpGpui</RootNamespace>
+		<Description>A pure C# backend-neutral recreation of Rust's GPUI hybrid immediate/retained GPU-accelerated UI framework.</Description>
+	</PropertyGroup>
+
+</Project>

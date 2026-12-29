@@ -1,0 +1,368 @@
+using System.Runtime.InteropServices;
+using Silk.NET.Input;
+using Silk.NET.Maths;
+using Silk.NET.OpenGL;
+using Silk.NET.Windowing;
+using SkiaSharp;
+using GpuiMouseButton = SharpGpui.MouseButton;
+using GpuiWindowOptions = SharpGpui.WindowOptions;
+using SilkMouseButton = Silk.NET.Input.MouseButton;
+using SilkWindow = Silk.NET.Windowing.Window;
+using SilkWindowOptions = Silk.NET.Windowing.WindowOptions;
+
+namespace SharpGpui.SkiaSharp;
+
+/// <summary>
+/// Silk.NET-backed <see cref="IPlatformWindow"/> that displays a <see cref="SkiaRenderBackend"/>
+/// surface in a real native OS window with live mouse, scroll, keyboard, and resize events.
+/// </summary>
+public sealed class SilkNetSkiaWindow : IPlatformWindow
+{
+    private readonly IWindow _window;
+    private readonly SkiaRenderBackend _backend;
+    private IInputContext? _input;
+    private GL? _gl;
+    private uint _texture;
+    private uint _vao;
+    private uint _vbo;
+    private uint _program;
+    private bool _needsRedraw = true;
+    private bool _disposed;
+    private Size _viewportSize;
+    private float _scaleFactor = 1f;
+
+    public Size ViewportSize => _viewportSize;
+    public float ScaleFactor => _scaleFactor;
+    public string Title
+    {
+        get => _window.Title;
+        set => _window.Title = value;
+    }
+    public WindowAppearance Appearance { get; }
+    public IRenderBackend RenderBackend => _backend;
+    public SkiaRenderBackend SkiaBackend => _backend;
+
+    public event Action? FrameRequested;
+    public event Action<Size, float>? Resized;
+    public event Action<MouseDownEvent>? MouseDown;
+    public event Action<MouseUpEvent>? MouseUp;
+    public event Action<MouseMoveEvent>? MouseMove;
+    public event Action<ScrollWheelEvent>? ScrollWheel;
+    public event Action<KeyDownEvent>? KeyDown;
+    public event Action? Closed;
+
+    public SilkNetSkiaWindow(GpuiWindowOptions options)
+    {
+        Appearance = options.Appearance;
+        _viewportSize = new Size(options.Width, options.Height);
+        _backend = new SkiaRenderBackend((int)options.Width, (int)options.Height, 1f);
+
+        var silkOptions = SilkWindowOptions.Default with
+        {
+            Title = options.Title,
+            Size = new Vector2D<int>((int)MathF.Max(1, options.Width), (int)MathF.Max(1, options.Height)),
+            VSync = true,
+            WindowBorder = options.Resizable ? WindowBorder.Resizable : WindowBorder.Fixed,
+            API = new GraphicsAPI(ContextAPI.OpenGL, ContextProfile.Core, ContextFlags.Default, new APIVersion(3, 3))
+        };
+
+        _window = SilkWindow.Create(silkOptions);
+        _window.Load += OnLoad;
+        _window.Render += OnRender;
+        _window.Resize += OnResize;
+        _window.FramebufferResize += OnFramebufferResize;
+        _window.Closing += OnClosing;
+    }
+
+    public void Run() => _window.Run();
+
+    public void RequestFrame() => _needsRedraw = true;
+
+    public void Close() => _window.Close();
+
+    private void OnLoad()
+    {
+        _gl = GL.GetApi(_window);
+        InitializeGlPipeline(_gl);
+
+        _scaleFactor = ComputeScaleFactor();
+        _viewportSize = new Size(MathF.Max(1, _window.Size.X), MathF.Max(1, _window.Size.Y));
+        _backend.Resize((int)_viewportSize.Width, (int)_viewportSize.Height, _scaleFactor);
+
+        _input = _window.CreateInput();
+        foreach (var mouse in _input.Mice)
+        {
+            mouse.MouseDown += (m, btn) =>
+                MouseDown?.Invoke(new MouseDownEvent(
+                    new Point(m.Position.X, m.Position.Y),
+                    MapMouseButton(btn),
+                    1,
+                    CurrentModifiers()));
+
+            mouse.MouseUp += (m, btn) =>
+                MouseUp?.Invoke(new MouseUpEvent(
+                    new Point(m.Position.X, m.Position.Y),
+                    MapMouseButton(btn),
+                    CurrentModifiers()));
+
+            mouse.MouseMove += (_, pos) =>
+                MouseMove?.Invoke(new MouseMoveEvent(new Point(pos.X, pos.Y), null, CurrentModifiers()));
+
+            mouse.Scroll += (m, wheel) =>
+                ScrollWheel?.Invoke(new ScrollWheelEvent(
+                    new Point(m.Position.X, m.Position.Y),
+                    new Point(wheel.X, wheel.Y),
+                    CurrentModifiers()));
+        }
+
+        foreach (var keyboard in _input.Keyboards)
+        {
+            keyboard.KeyDown += (_, key, _) =>
+                KeyDown?.Invoke(new KeyDownEvent(new Keystroke(key.ToString(), CurrentModifiers()), false));
+        }
+
+        _needsRedraw = true;
+    }
+
+    private void OnRender(double deltaSeconds)
+    {
+        if (_gl is null || _disposed)
+            return;
+
+        if (_needsRedraw)
+        {
+            _needsRedraw = false;
+            FrameRequested?.Invoke();
+            UploadSurfaceToTexture(_gl);
+        }
+
+        var fb = _window.FramebufferSize;
+        _gl.Viewport(0, 0, (uint)Math.Max(1, fb.X), (uint)Math.Max(1, fb.Y));
+        if (Appearance == WindowAppearance.Dark)
+            _gl.ClearColor(0x18 / 255f, 0x18 / 255f, 0x18 / 255f, 1f);
+        else
+            _gl.ClearColor(0xF6 / 255f, 0xF6 / 255f, 0xF9 / 255f, 1f);
+        _gl.Clear(ClearBufferMask.ColorBufferBit);
+
+        _gl.UseProgram(_program);
+        _gl.ActiveTexture(TextureUnit.Texture0);
+        _gl.BindTexture(TextureTarget.Texture2D, _texture);
+        _gl.BindVertexArray(_vao);
+        _gl.DrawArrays(PrimitiveType.Triangles, 0, 6);
+    }
+
+    private void OnResize(Vector2D<int> newSize)
+    {
+        _scaleFactor = ComputeScaleFactor();
+        _viewportSize = new Size(MathF.Max(1, newSize.X), MathF.Max(1, newSize.Y));
+        Resized?.Invoke(_viewportSize, _scaleFactor);
+        _needsRedraw = true;
+    }
+
+    private void OnFramebufferResize(Vector2D<int> newFbSize)
+    {
+        _scaleFactor = ComputeScaleFactor();
+        Resized?.Invoke(_viewportSize, _scaleFactor);
+        _needsRedraw = true;
+    }
+
+    private void OnClosing()
+    {
+        Closed?.Invoke();
+    }
+
+    private float ComputeScaleFactor()
+    {
+        var w = Math.Max(1, _window.Size.X);
+        var fbW = Math.Max(1, _window.FramebufferSize.X);
+        return MathF.Max(1f, (float)fbW / w);
+    }
+
+    private Modifiers CurrentModifiers()
+    {
+        if (_input is null || _input.Keyboards.Count == 0)
+            return new Modifiers();
+
+        var kb = _input.Keyboards[0];
+        return new Modifiers(
+            Control: kb.IsKeyPressed(Key.ControlLeft) || kb.IsKeyPressed(Key.ControlRight),
+            Shift: kb.IsKeyPressed(Key.ShiftLeft) || kb.IsKeyPressed(Key.ShiftRight),
+            Alt: kb.IsKeyPressed(Key.AltLeft) || kb.IsKeyPressed(Key.AltRight),
+            Platform: kb.IsKeyPressed(Key.SuperLeft) || kb.IsKeyPressed(Key.SuperRight));
+    }
+
+    private static GpuiMouseButton MapMouseButton(SilkMouseButton button) => button switch
+    {
+        SilkMouseButton.Right => GpuiMouseButton.Right,
+        SilkMouseButton.Middle => GpuiMouseButton.Middle,
+        _ => GpuiMouseButton.Left
+    };
+
+    private unsafe void InitializeGlPipeline(GL gl)
+    {
+        const string vertexSource = """
+            #version 330 core
+            layout (location = 0) in vec2 aPos;
+            layout (location = 1) in vec2 aTexCoord;
+            out vec2 vTexCoord;
+            void main()
+            {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                vTexCoord = aTexCoord;
+            }
+            """;
+
+        const string fragmentSource = """
+            #version 330 core
+            in vec2 vTexCoord;
+            out vec4 FragColor;
+            uniform sampler2D uTexture;
+            void main()
+            {
+                FragColor = texture(uTexture, vTexCoord);
+            }
+            """;
+
+        var vert = CompileShader(gl, ShaderType.VertexShader, vertexSource);
+        var frag = CompileShader(gl, ShaderType.FragmentShader, fragmentSource);
+
+        _program = gl.CreateProgram();
+        gl.AttachShader(_program, vert);
+        gl.AttachShader(_program, frag);
+        gl.LinkProgram(_program);
+        gl.DeleteShader(vert);
+        gl.DeleteShader(frag);
+
+        float[] vertices =
+        [
+            // pos      // uv (flipped Y so Skia top-left matches screen top-left)
+            -1f,  1f,   0f, 0f,
+            -1f, -1f,   0f, 1f,
+             1f, -1f,   1f, 1f,
+
+            -1f,  1f,   0f, 0f,
+             1f, -1f,   1f, 1f,
+             1f,  1f,   1f, 0f
+        ];
+
+        _vao = gl.GenVertexArray();
+        _vbo = gl.GenBuffer();
+
+        gl.BindVertexArray(_vao);
+        gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo);
+        fixed (float* vPtr = vertices)
+        {
+            gl.BufferData(BufferTargetARB.ArrayBuffer, (nuint)(vertices.Length * sizeof(float)), vPtr, BufferUsageARB.StaticDraw);
+        }
+
+        const uint stride = 4 * sizeof(float);
+        gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, (void*)0);
+        gl.EnableVertexAttribArray(0);
+        gl.VertexAttribPointer(1, 2, VertexAttribPointerType.Float, false, stride, (void*)(2 * sizeof(float)));
+        gl.EnableVertexAttribArray(1);
+
+        _texture = gl.GenTexture();
+        gl.BindTexture(TextureTarget.Texture2D, _texture);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)GLEnum.Linear);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)GLEnum.Linear);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapS, (int)GLEnum.ClampToEdge);
+        gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)GLEnum.ClampToEdge);
+    }
+
+    private unsafe void UploadSurfaceToTexture(GL gl)
+    {
+        var surface = _backend.Surface;
+        if (surface is null)
+            return;
+
+        using var pixmap = surface.PeekPixels();
+        if (pixmap is null)
+            return;
+
+        var pixels = pixmap.GetPixels();
+        if (pixels == IntPtr.Zero)
+            return;
+
+        gl.BindTexture(TextureTarget.Texture2D, _texture);
+        gl.TexImage2D(
+            TextureTarget.Texture2D,
+            0,
+            InternalFormat.Rgba8,
+            (uint)pixmap.Width,
+            (uint)pixmap.Height,
+            0,
+            PixelFormat.Bgra,
+            PixelType.UnsignedByte,
+            (void*)pixels);
+    }
+
+    private static uint CompileShader(GL gl, ShaderType type, string source)
+    {
+        var shader = gl.CreateShader(type);
+        gl.ShaderSource(shader, source);
+        gl.CompileShader(shader);
+        return shader;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+
+        if (_gl is not null)
+        {
+            if (_texture != 0) _gl.DeleteTexture(_texture);
+            if (_vbo != 0) _gl.DeleteBuffer(_vbo);
+            if (_vao != 0) _gl.DeleteVertexArray(_vao);
+            if (_program != 0) _gl.DeleteProgram(_program);
+        }
+
+        _input?.Dispose();
+        _backend.Dispose();
+        _window.Dispose();
+    }
+}
+
+/// <summary>
+/// Silk.NET <see cref="IPlatform"/> implementation for running SharpGpui + SkiaSharp in a native OS window.
+/// </summary>
+public sealed class SilkNetSkiaPlatform : IPlatform
+{
+    private readonly List<SilkNetSkiaWindow> _windows = [];
+
+    public string Name => "Silk.NET + SkiaSharp";
+
+    public IPlatformWindow OpenWindow(GpuiWindowOptions options)
+    {
+        var window = new SilkNetSkiaWindow(options);
+        _windows.Add(window);
+        return window;
+    }
+
+    public void Run(Action onReady)
+    {
+        onReady();
+        if (_windows.Count > 0)
+        {
+            _windows[0].Run();
+        }
+    }
+
+    public void Quit()
+    {
+        foreach (var w in _windows)
+        {
+            w.Close();
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var w in _windows)
+        {
+            w.Dispose();
+        }
+        _windows.Clear();
+    }
+}

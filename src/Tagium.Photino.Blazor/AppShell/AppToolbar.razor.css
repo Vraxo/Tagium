@@ -1,4 +1,5 @@
 .app-toolbar {
+    container-type: inline-size;
     height: var(--toolbar-height);
     border-bottom: 1px solid var(--border-color);
     display: flex;
@@ -69,6 +70,18 @@
         color: var(--text-color);
         box-shadow: 0 1px 3px rgba(0,0,0,0.2);
     }
+
+/* When the toolbar is narrow, show the view switcher as icons only so it doesn't crowd
+   the search box and the other toolbar controls. Labels remain available via aria-label/title. */
+@container (max-width: 900px) {
+    .segment-btn {
+        padding-inline: 8px;
+    }
+
+    .segment-label {
+        display: none;
+    }
+}
 
 /* Icon Buttons */
 .btn-icon {
