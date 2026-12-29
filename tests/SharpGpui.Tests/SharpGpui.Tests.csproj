@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SharpGpui\SharpGpui.csproj" />
     <ProjectReference Include="..\..\src\SharpGpui.SkiaSharp\SharpGpui.SkiaSharp.csproj" />
+    <ProjectReference Include="..\..\src\Tagium.SharpGpui\Tagium.SharpGpui.csproj" />
   </ItemGroup>
 
   <ItemGroup>
