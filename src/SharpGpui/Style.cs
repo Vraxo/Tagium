@@ -29,6 +29,7 @@ public sealed class Style
     public JustifyContent JustifyContent { get; set; } = JustifyContent.Start;
     public OverflowMode Overflow { get; set; } = OverflowMode.Visible;
     public CursorStyle Cursor { get; set; } = CursorStyle.Default;
+    public ScrollbarStyle? Scrollbar { get; set; }
 
     public float FlexGrow { get; set; }
     public float FlexShrink { get; set; } = 1f;

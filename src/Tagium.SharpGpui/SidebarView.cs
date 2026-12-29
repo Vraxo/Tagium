@@ -208,13 +208,10 @@ public sealed class SidebarView
         _navigation.SelectTag(tag);
     }
 
-    private IEnumerable<Tag> FilteredSidebarTags => string.IsNullOrWhiteSpace(_tagFilter)
+    private IReadOnlyList<Tag> FilteredSidebarTags => string.IsNullOrWhiteSpace(_tagFilter)
         ? _tags
         : TagOrdering.ByShortestName(_tags.Where(tag =>
             tag.Name.Contains(_tagFilter.Trim(), StringComparison.OrdinalIgnoreCase)));
-
-    private bool HasNoTagSearchResults =>
-        !string.IsNullOrWhiteSpace(_tagFilter) && !FilteredSidebarTags.Any();
 
     /// <summary>
     /// Handles the sidebar's simulated text input. GPUI has no HTML input element,
@@ -456,7 +453,7 @@ public sealed class SidebarView
             .WFull()
             .OverflowScroll()
             .ScrollKey("tag-sidebar-list");
-        SetListPadding(list, style);
+        SetListPadding(list, style, c);
 
         var allFilesActive = _navigation.CurrentView == AppView.Files
             && string.IsNullOrEmpty(_navigation.SearchQuery)
@@ -482,12 +479,13 @@ public sealed class SidebarView
             ? BuildClassicDivider(c)
             : BuildTagsSectionLabel(style, c));
 
-        foreach (var tag in FilteredSidebarTags)
+        var filteredTags = FilteredSidebarTags;
+        foreach (var tag in filteredTags)
         {
             list.Child(BuildTagRow(tag, style, c));
         }
 
-        if (HasNoTagSearchResults)
+        if (!string.IsNullOrWhiteSpace(_tagFilter) && filteredTags.Count == 0)
         {
             list.Child(Div()
                 .FlexRow()
@@ -526,7 +524,7 @@ public sealed class SidebarView
             .WFull()
             .OverflowScroll()
             .ScrollKey("folder-sidebar-list");
-        SetListPadding(list, style);
+        SetListPadding(list, style, c);
 
         if (_folderRoots.Count == 0)
         {
@@ -693,8 +691,17 @@ public sealed class SidebarView
         return input;
     }
 
-    private static void SetListPadding(Div list, InterfaceStyle style)
+    private static void SetListPadding(Div list, InterfaceStyle style, SidebarPalette c)
     {
+        list.Scrollbars(
+            width: style == InterfaceStyle.MacOS ? 10 : 12,
+            trackColor: style == InterfaceStyle.Windows11 ? Hsla.Transparent : c.Panel,
+            thumbColor: style == InterfaceStyle.Windows11 ? c.Muted.Alpha(0.72f) : c.Border,
+            hoverColor: c.Muted,
+            activeColor: c.Primary,
+            thumbBorder: 3,
+            thumbRadius: style == InterfaceStyle.Windows11 ? 999 : style == InterfaceStyle.MacOS ? 10 : 4);
+
         if (style == InterfaceStyle.Windows11)
         {
             list.PL(8).PR(8).PT(4).PB(12);

@@ -13,7 +13,8 @@ public sealed record Hitbox(
     Action<MouseMoveEvent>? OnDrag = null,
     Action<MouseUpEvent>? OnDragEnd = null,
     string? ScrollKey = null,
-    Action<ScrollWheelEvent>? OnScrollWheel = null);
+    Action<ScrollWheelEvent>? OnScrollWheel = null,
+    ScrollbarMetrics? Scrollbar = null);
 
 /// <summary>
 /// Handle to a focusable element inside a <see cref="Window"/>.
@@ -35,9 +36,15 @@ public sealed class Window : IDisposable
     private readonly GpuiApp _app;
     private readonly Scene _scene = new();
     private readonly List<Hitbox> _hitboxes = [];
+    private readonly List<Hitbox> _scrollbarHitboxes = [];
     private readonly Dictionary<string, Point> _scrollOffsets = [];
     private readonly Dictionary<string, Point> _maxScrollOffsets = [];
     private Hitbox? _activeDragHitbox;
+    private string? _activeScrollbarKey;
+    private ScrollbarMetrics? _activeScrollbar;
+    private string? _hoveredScrollbarKey;
+    private float _scrollbarDragStartPointer;
+    private float _scrollbarDragStartOffset;
 
     private const float WheelPixelsPerUnit = 60f;
     private int _nextHitboxId;
@@ -59,6 +66,7 @@ public sealed class Window : IDisposable
     public string DefaultFontFamily { get; set; } = "Segoe UI";
     public float DefaultFontSize { get; set; } = 14f;
     public Hsla DefaultTextColor { get; set; } = Hsla.FromHex(0xF1F1F5);
+    public ScrollbarStyle? DefaultScrollbarStyle { get; set; }
 
     internal IRender? RootView { get; set; }
 
@@ -102,6 +110,10 @@ public sealed class Window : IDisposable
     public void SetScrollOffset(string key, Point offset) =>
         _scrollOffsets[key] = ClampOffset(key, offset);
 
+    internal bool IsScrollbarHovered(string key) => _hoveredScrollbarKey == key;
+
+    internal bool IsScrollbarActive(string key) => _activeScrollbarKey == key;
+
     /// <summary>
     /// Records the maximum scroll offset for a container (computed during
     /// layout/prepaint from its content extent), clamps the stored offset
@@ -136,10 +148,15 @@ public sealed class Window : IDisposable
         Action<MouseMoveEvent>? onDrag = null,
         Action<MouseUpEvent>? onDragEnd = null,
         string? scrollKey = null,
-        Action<ScrollWheelEvent>? onScrollWheel = null)
+        Action<ScrollWheelEvent>? onScrollWheel = null,
+        ScrollbarMetrics? scrollbar = null)
     {
-        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd, scrollKey, onScrollWheel);
+        var hitbox = new Hitbox(_nextHitboxId++, bounds, contentMask, cursor, onMouseDown, onClick, onDrag, onDragEnd, scrollKey, onScrollWheel, scrollbar);
         _hitboxes.Add(hitbox);
+        if (scrollbar is not null)
+        {
+            _scrollbarHitboxes.Add(hitbox);
+        }
         return hitbox;
     }
 
@@ -150,6 +167,7 @@ public sealed class Window : IDisposable
         var viewport = Bounds.FromXYWH(0, 0, ViewportSize.Width, ViewportSize.Height);
         _scene.Clear();
         _hitboxes.Clear();
+        _scrollbarHitboxes.Clear();
         _nextHitboxId = 0;
 
         // Phase 1: Render view -> element tree
@@ -180,35 +198,63 @@ public sealed class Window : IDisposable
         for (var i = _hitboxes.Count - 1; i >= 0; i--)
         {
             var hb = _hitboxes[i];
-            if (hb.ContentMask.Contains(evt.Position) && hb.Bounds.Contains(evt.Position))
+            if (!hb.ContentMask.Contains(evt.Position) || !hb.Bounds.Contains(evt.Position))
             {
-                if (hb.OnDrag is not null)
-                {
-                    _activeDragHitbox = hb;
-                }
-                hb.OnMouseDown?.Invoke(evt);
-                if (evt.Button == MouseButton.Left && hb.OnClick is not null)
-                {
-                    hb.OnClick();
-                    Refresh();
-                }
+                continue;
+            }
+
+            if (evt.Button == MouseButton.Left &&
+                hb.Scrollbar is { } scrollbar &&
+                hb.ScrollKey is { } scrollKey)
+            {
+                BeginScrollbarDrag(scrollKey, scrollbar, evt.Position);
+                Refresh();
                 break;
             }
+
+            if (hb.OnDrag is not null)
+            {
+                _activeDragHitbox = hb;
+            }
+            hb.OnMouseDown?.Invoke(evt);
+            if (evt.Button == MouseButton.Left && hb.OnClick is not null)
+            {
+                hb.OnClick();
+                Refresh();
+            }
+            break;
         }
     }
 
     private void HandleMouseMove(MouseMoveEvent evt)
     {
         MousePosition = evt.Position;
+        if (_activeScrollbarKey is { } activeKey && _activeScrollbar is { } activeScrollbar)
+        {
+            DragScrollbar(activeKey, activeScrollbar, evt.Position);
+            Refresh();
+            return;
+        }
+
         if (_activeDragHitbox?.OnDrag is { } onDrag)
         {
             onDrag(evt);
             Refresh();
+            return;
         }
+
+        UpdateScrollbarHover();
     }
 
     private void HandleMouseUp(MouseUpEvent evt)
     {
+        if (_activeScrollbarKey is not null)
+        {
+            _activeScrollbarKey = null;
+            _activeScrollbar = null;
+            Refresh();
+        }
+
         if (_activeDragHitbox is { } hitbox)
         {
             _activeDragHitbox = null;
@@ -216,6 +262,101 @@ public sealed class Window : IDisposable
             Refresh();
         }
     }
+
+    private void UpdateScrollbarHover()
+    {
+        string? hoveredKey = null;
+        for (var i = _scrollbarHitboxes.Count - 1; i >= 0; i--)
+        {
+            var hb = _scrollbarHitboxes[i];
+            if (hb.ScrollKey is null)
+            {
+                continue;
+            }
+
+            if (hb.Bounds.Contains(MousePosition) && hb.ContentMask.Contains(MousePosition))
+            {
+                hoveredKey = hb.ScrollKey;
+                break;
+            }
+        }
+
+        if (_hoveredScrollbarKey == hoveredKey)
+        {
+            return;
+        }
+
+        _hoveredScrollbarKey = hoveredKey;
+        Refresh();
+    }
+
+    private void BeginScrollbarDrag(string key, ScrollbarMetrics scrollbar, Point position)
+    {
+        _activeDragHitbox = null;
+        _activeScrollbarKey = key;
+        _activeScrollbar = scrollbar;
+        _hoveredScrollbarKey = key;
+
+        var pointer = AxisPosition(position, scrollbar.IsVertical);
+        var thumbStart = ThumbStart(scrollbar);
+        var thumbLength = ThumbLength(scrollbar);
+        var offset = GetScrollOffset(key);
+        var axisOffset = scrollbar.IsVertical ? offset.Y : offset.X;
+
+        // Clicking the track moves the thumb's center to the pointer. Clicking
+        // the thumb itself preserves the grab point for a precise drag.
+        if (pointer < thumbStart || pointer > thumbStart + thumbLength)
+        {
+            var travel = MathF.Max(0, TrackLength(scrollbar) - thumbLength);
+            var ratio = travel > 0
+                ? Math.Clamp((pointer - TrackStart(scrollbar) - thumbLength * 0.5f) / travel, 0f, 1f)
+                : 0f;
+            axisOffset = ratio * scrollbar.MaxOffset;
+            SetScrollbarOffset(key, scrollbar, axisOffset);
+        }
+
+        _scrollbarDragStartPointer = pointer;
+        _scrollbarDragStartOffset = axisOffset;
+    }
+
+    private void DragScrollbar(string key, ScrollbarMetrics scrollbar, Point position)
+    {
+        var travel = TrackLength(scrollbar) - ThumbLength(scrollbar);
+        if (travel <= 0)
+        {
+            return;
+        }
+
+        var delta = AxisPosition(position, scrollbar.IsVertical) - _scrollbarDragStartPointer;
+        var offset = Math.Clamp(
+            _scrollbarDragStartOffset + delta / travel * scrollbar.MaxOffset,
+            0f,
+            scrollbar.MaxOffset);
+        SetScrollbarOffset(key, scrollbar, offset);
+    }
+
+    private void SetScrollbarOffset(string key, ScrollbarMetrics scrollbar, float offset)
+    {
+        var current = GetScrollOffset(key);
+        SetScrollOffset(key, scrollbar.IsVertical
+            ? new Point(current.X, offset)
+            : new Point(offset, current.Y));
+    }
+
+    private static float AxisPosition(Point position, bool isVertical) =>
+        isVertical ? position.Y : position.X;
+
+    private static float TrackStart(ScrollbarMetrics scrollbar) =>
+        scrollbar.IsVertical ? scrollbar.Track.Top : scrollbar.Track.Left;
+
+    private static float TrackLength(ScrollbarMetrics scrollbar) =>
+        scrollbar.IsVertical ? scrollbar.Track.Height : scrollbar.Track.Width;
+
+    private static float ThumbStart(ScrollbarMetrics scrollbar) =>
+        scrollbar.IsVertical ? scrollbar.Thumb.Top : scrollbar.Thumb.Left;
+
+    private static float ThumbLength(ScrollbarMetrics scrollbar) =>
+        scrollbar.IsVertical ? scrollbar.Thumb.Height : scrollbar.Thumb.Width;
 
     private void HandleScrollWheel(ScrollWheelEvent evt)
     {
