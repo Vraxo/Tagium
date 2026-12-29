@@ -34,13 +34,16 @@ internal static class Program
 
             app.Run(gpui =>
             {
+                var shell = new TagiumShellView(rootsRepo, filesRepo, tagsRepo);
+                gpui.OnKeyDown(shell.HandleKeyDown);
+
                 gpui.OpenWindow(
                     new WindowOptions(
                         Title: "Tagium (SharpGpui)",
                         Width: 1280,
                         Height: 800,
                         Appearance: WindowAppearance.Dark),
-                    _ => new TagiumShellView(rootsRepo, filesRepo, tagsRepo));
+                    _ => shell);
 
                 Log.Information("Launching Tagium SharpGpui window using {Platform}.", platform.Name);
             });

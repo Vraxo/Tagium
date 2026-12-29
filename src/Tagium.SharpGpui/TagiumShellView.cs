@@ -23,6 +23,10 @@ public sealed class TagiumShellView : IRender
     private FileEntry? _selectedFile;
 
     private string _activeSection = "All Media";
+    private string? _activeFolderPath;
+    private Guid? _activeTagId;
+    private string _searchQuery = "";
+    private bool _searchFocused;
     private string _viewMode = "Grid";
     private bool _darkTheme = true;
 
@@ -75,14 +79,74 @@ public sealed class TagiumShellView : IRender
         }
     }
 
-    private List<FileEntry> GetFilteredFiles() => _activeSection switch
+    public void HandleKeyDown(Window window, KeyDownEvent evt)
     {
-        "Images" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Image).ToList(),
-        "Videos" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Video).ToList(),
-        "Unrated" => _allFiles.Where(f => f.Rating is null or 0).ToList(),
-        "Untagged" => _allFiles.Where(f => f.Tags.Count == 0).ToList(),
-        _ => _allFiles
-    };
+        if (!_searchFocused) return;
+
+        var key = evt.Keystroke.Key;
+        if (key == "Escape")
+        {
+            _searchQuery = "";
+            _searchFocused = false;
+            window.Refresh();
+            return;
+        }
+        if (key == "Backspace")
+        {
+            if (_searchQuery.Length > 0)
+            {
+                _searchQuery = _searchQuery[..^1];
+                window.Refresh();
+            }
+            return;
+        }
+        if (key == "Space")
+        {
+            _searchQuery += " ";
+            window.Refresh();
+            return;
+        }
+        if (key.Length == 1)
+        {
+            var ch = evt.Keystroke.Modifiers.Shift ? key : key.ToLowerInvariant();
+            _searchQuery += ch;
+            window.Refresh();
+        }
+    }
+
+    private List<FileEntry> GetFilteredFiles()
+    {
+        IEnumerable<FileEntry> query = _activeSection switch
+        {
+            "Images" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Image),
+            "Videos" => _allFiles.Where(f => SupportedFormats.GetKind(Path.GetExtension(f.Path)) == MediaKind.Video),
+            "Unrated" => _allFiles.Where(f => f.Rating is null or 0),
+            "Untagged" => _allFiles.Where(f => f.Tags.Count == 0),
+            _ => _allFiles
+        };
+
+        if (!string.IsNullOrEmpty(_activeFolderPath))
+        {
+            query = query.Where(f => f.Path.StartsWith(_activeFolderPath, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (_activeTagId.HasValue)
+        {
+            var tagId = _activeTagId.Value;
+            query = query.Where(f => f.Tags.Any(t => t.Id == tagId));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_searchQuery))
+        {
+            var term = _searchQuery.Trim();
+            query = query.Where(f =>
+                f.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                f.Path.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                f.Tags.Any(t => t.Name.Contains(term, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return query.ToList();
+    }
 
     public IElement Render(Window window)
     {
@@ -183,16 +247,22 @@ public sealed class TagiumShellView : IRender
                     .TextColor(textMuted)
                     .Child("No folders added")))
             .When(_roots.Count > 0, d => d.Children(_roots.Take(8).Select(root =>
-                Div()
+            {
+                var isActive = string.Equals(_activeFolderPath, root.Path, StringComparison.OrdinalIgnoreCase);
+                return Div()
                     .Px(8)
                     .Py(5)
                     .Rounded(5)
                     .TextSize(12)
-                    .TextColor(textMuted)
+                    .When(isActive, r => r.Bg(primaryTint).TextColor(primary).FontSemiBold())
+                    .When(!isActive, r => r.TextColor(textMuted))
+                    .CursorPointer()
+                    .OnClick(() => _activeFolderPath = isActive ? null : root.Path)
                     .Child(Path.GetFileName(root.Path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
                         ? name
-                        : root.Path))))
-            // Tags summary
+                        : root.Path);
+            })))
+            // Tags summary + interactive filter list
             .Child(
                 Div()
                     .Px(6)
@@ -201,6 +271,20 @@ public sealed class TagiumShellView : IRender
                     .FontSemiBold()
                     .TextColor(textMuted)
                     .Child($"TAGS ({_tags.Count})"))
+            .When(_tags.Count > 0, d => d.Children(_tags.Take(8).Select(tag =>
+            {
+                var isActive = _activeTagId == tag.Id;
+                return Div()
+                    .Px(8)
+                    .Py(4)
+                    .Rounded(5)
+                    .TextSize(12)
+                    .When(isActive, r => r.Bg(primaryTint).TextColor(primary).FontSemiBold())
+                    .When(!isActive, r => r.TextColor(textMuted))
+                    .CursorPointer()
+                    .OnClick(() => _activeTagId = isActive ? null : tag.Id)
+                    .Child($"# {tag.Name}");
+            })))
             // Spacer
             .Child(Div().FlexGrow())
             // Tools / bottom nav
@@ -270,10 +354,15 @@ public sealed class TagiumShellView : IRender
                             .Rounded(5)
                             .Bg(surfaceBg)
                             .Border(1)
-                            .BorderColor(borderColor)
+                            .When(_searchFocused, d => d.BorderColor(primary))
+                            .When(!_searchFocused, d => d.BorderColor(borderColor))
                             .TextSize(12)
-                            .TextColor(textMuted)
-                            .Child("Search tags, files, ratings..."))
+                            .When(string.IsNullOrEmpty(_searchQuery), d => d.TextColor(textMuted))
+                            .CursorPointer()
+                            .OnClick(() => _searchFocused = true)
+                            .Child(string.IsNullOrEmpty(_searchQuery)
+                                ? (_searchFocused ? "|" : "Search tags, files, ratings...")
+                                : (_searchFocused ? $"{_searchQuery}|" : _searchQuery)))
                     .Child(
                         Div()
                             .FlexRow()
