@@ -30,7 +30,12 @@ public sealed class ShellView : IRender
     private readonly ShellNavigationState _navigation;
     private readonly SidebarView _sidebar;
     private readonly ToolbarView _toolbar;
+    private readonly TextEditingState _searchEditor = new();
 
+    private const int SearchDebounceMilliseconds = 300;
+    private CancellationTokenSource? _searchDebounceCts;
+    private Window? _window;
+    private FocusHandle? _searchFocusHandle;
     private bool _searchFocused;
     private bool _darkTheme = true;
 
@@ -58,6 +63,7 @@ public sealed class ShellView : IRender
         _fileTagsRepo = fileTagsRepo;
         _settingsManager = settingsManager;
         _navigation = new ShellNavigationState();
+        _searchEditor.Reset(_navigation.SearchQuery);
         _sidebar = new SidebarView(filesRepo, settingsManager, _navigation);
         _toolbar = new ToolbarView(settingsManager, _navigation);
         _navigation.Navigated += OnNavigationChanged;
@@ -138,6 +144,13 @@ public sealed class ShellView : IRender
 
     public void HandleKeyDown(Window window, KeyDownEvent evt)
     {
+        _window = window;
+        if (evt.Keystroke.Key == "Tab" && (_searchFocused || _sidebar.IsTagSearchFocused))
+        {
+            HandleTab(window);
+            return;
+        }
+
         if (_sidebar.HandleTagSearchKeyDown(window, evt))
         {
             return;
@@ -149,43 +162,205 @@ public sealed class ShellView : IRender
         }
 
         var key = evt.Keystroke.Key;
+        if (key == "Enter")
+        {
+            CommitSearch(window, record: true);
+            window.Refresh();
+            return;
+        }
+
+        // Retain the SharpGpui shell's existing Escape-to-clear behavior.
         if (key == "Escape")
         {
-            _navigation.ClearSearch();
-            _searchFocused = false;
-            window.Refresh();
+            ClearSearchAndBlur(window);
             return;
         }
 
-        if (key == "Backspace")
+        var result = _searchEditor.HandleKeyDown(evt, window.PlatformWindow as ITextClipboard);
+        if (result == TextEditKeyResult.NotHandled)
         {
-            _navigation.BackspaceSearch();
-            window.Refresh();
+            // Older render-only backends did not have a character event. Keep their
+            // original single-character behavior without duplicating native KeyChar input.
+            if (window.PlatformWindow is not ITextInputPlatformWindow)
+            {
+                var legacyText = key == "Space"
+                    ? " "
+                    : key.Length == 1 ? evt.Keystroke.Modifiers.Shift ? key : key.ToLowerInvariant() : null;
+                if (legacyText is not null && _searchEditor.InsertText(legacyText))
+                {
+                    ScheduleSearch(window);
+                    window.Refresh();
+                }
+            }
             return;
         }
 
-        if (key == "Space")
+        if (result == TextEditKeyResult.TextChanged)
         {
-            _navigation.AppendSearch(" ");
-            window.Refresh();
-            return;
+            ScheduleSearch(window);
         }
-
-        if (key.Length == 1)
-        {
-            var ch = evt.Keystroke.Modifiers.Shift ? key : key.ToLowerInvariant();
-            _navigation.AppendSearch(ch);
-            window.Refresh();
-        }
+        window.Refresh();
     }
+
+    public void HandleTextInput(Window window, TextInputEvent evt)
+    {
+        _window = window;
+        if (!AcceptsText(evt.Modifiers))
+        {
+            return;
+        }
+
+        if (_sidebar.IsTagSearchFocused)
+        {
+            _sidebar.HandleTagSearchTextInput(window, evt);
+            return;
+        }
+
+        if (!_searchFocused)
+        {
+            return;
+        }
+
+        if (_searchEditor.InsertText(evt.Text))
+        {
+            ScheduleSearch(window);
+        }
+        window.Refresh();
+    }
+
+    public void HandleFocusChanged(Window window, FocusHandle? focused)
+    {
+        _window = window;
+        var searchFocused = _searchFocusHandle is not null && window.IsFocused(_searchFocusHandle);
+        var tagFocused = _sidebar.TagSearchFocusHandle is not null && window.IsFocused(_sidebar.TagSearchFocusHandle);
+
+        if (_searchFocused && !searchFocused)
+        {
+            CommitSearch(window, record: true);
+        }
+
+        _searchFocused = searchFocused;
+        _sidebar.SetTagSearchFocus(tagFocused);
+        window.Refresh();
+    }
+
+    private void HandleTab(Window window)
+    {
+        if (_searchFocused)
+        {
+            CommitSearch(window, record: true);
+            if (_sidebar.IsTagSearchOpen)
+            {
+                _sidebar.FocusTagSearch(window);
+            }
+            else
+            {
+                _searchFocused = false;
+                window.Focus(null);
+            }
+        }
+        else if (_sidebar.IsTagSearchFocused)
+        {
+            _sidebar.ClearTagSearchFocus();
+            _searchFocusHandle ??= window.NewFocusHandle();
+            _searchFocused = true;
+            window.Focus(_searchFocusHandle);
+        }
+        window.Refresh();
+    }
+
+    private void ClearSearchAndBlur(Window window)
+    {
+        CancelSearchDebounce();
+        _searchEditor.Reset("");
+        _navigation.ClearSearch();
+        _searchFocused = false;
+        window.Focus(null);
+        window.Refresh();
+    }
+
+    private void CommitSearch(Window window, bool record)
+    {
+        CancelSearchDebounce();
+        var query = _searchEditor.Text;
+        _navigation.SetSearch(query);
+        if (record)
+        {
+            _settingsManager?.RecordRecentSearch(query);
+        }
+        window.Refresh();
+    }
+
+    private void ScheduleSearch(Window window)
+    {
+        CancelSearchDebounce();
+        var query = _searchEditor.Text;
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = ApplySearchAfterDebounceAsync(window, query, cts);
+    }
+
+    private async Task ApplySearchAfterDebounceAsync(
+        Window window,
+        string query,
+        CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(SearchDebounceMilliseconds, cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        window.Dispatch(() =>
+        {
+            // A newer keystroke or a commit has superseded this delayed live search.
+            if (!ReferenceEquals(_searchDebounceCts, cts))
+            {
+                return;
+            }
+
+            _navigation.SetSearch(query);
+            _searchDebounceCts = null;
+            cts.Dispose();
+            window.Refresh();
+        });
+    }
+
+    private void CancelSearchDebounce()
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = null;
+    }
+
+    private static bool AcceptsText(Modifiers modifiers) =>
+        !((modifiers.Control || modifiers.Platform) && !modifiers.Alt);
 
     private void OnNavigationChanged()
     {
+        CancelSearchDebounce();
         _searchFocused = false;
         _sidebar.ClearTagSearchFocus();
+        _searchEditor.Reset(_navigation.SearchQuery);
+        _window?.Focus(null);
+        _window?.Refresh();
     }
 
-    private void OnTagSearchActivated() => _searchFocused = false;
+    private void OnTagSearchActivated()
+    {
+        if (_window is not null && _searchFocused)
+        {
+            CommitSearch(_window, record: true);
+        }
+        _searchFocused = false;
+    }
 
     private List<FileEntry> GetFilteredFiles()
     {
@@ -237,6 +412,7 @@ public sealed class ShellView : IRender
 
     public IElement Render(Window window)
     {
+        _window = window;
         // Mirrors src/Tagium.Photino.Blazor/wwwroot/css/app.css
         var bgColor = _darkTheme ? Hsla.FromHex(0x181818) : Hsla.FromHex(0xF6F6F9);
         var panelBg = _darkTheme ? Hsla.FromHex(0x202020) : Hsla.FromHex(0xECECF1);
@@ -270,7 +446,7 @@ public sealed class ShellView : IRender
             .OverflowHidden()
             // 1. Left sidebar-panel (resizable, --panel-bg)
             .When(!_toolbar.IsLeftSidebarCollapsed, d => d
-                .Child(_sidebar.Render(_sidebarWidth, _darkTheme, panelBg, surfaceBg, bgColor, borderColor, textColor, textMuted, primary, primaryTint))
+                .Child(_sidebar.Render(_sidebarWidth, _darkTheme, panelBg, surfaceBg, bgColor, borderColor, textColor, textMuted, primary, primaryTint, window))
                 .Child(BuildSplitter(left: true, borderColor, primary)))
             // 2. Center content-panel (flex: 1, --bg-color)
             .Child(BuildContentPanel(window, filtered, bgColor, panelBg, surfaceBg, mediaBg, borderColor, textMuted, primary, primaryTint))
@@ -390,7 +566,6 @@ public sealed class ShellView : IRender
         Hsla primary,
         Hsla primaryTint)
     {
-        var searchQuery = _navigation.SearchQuery;
         return Div()
             .FlexCol()
             .FlexGrow()
@@ -418,29 +593,7 @@ public sealed class ShellView : IRender
                             borderColor,
                             window.DefaultTextColor,
                             textMuted)))
-                    .Child(
-                        Div()
-                            .FlexRow()
-                            .ItemsCenter()
-                            .Px(10)
-                            .Py(4)
-                            .W(260)
-                            .Rounded(5)
-                            .Bg(surfaceBg)
-                            .Border(1)
-                            .When(_searchFocused, d => d.BorderColor(primary))
-                            .When(!_searchFocused, d => d.BorderColor(borderColor))
-                            .TextSize(12)
-                            .When(string.IsNullOrEmpty(searchQuery), d => d.TextColor(textMuted))
-                            .CursorPointer()
-                            .OnClick(() =>
-                            {
-                                _searchFocused = true;
-                                _sidebar.ClearTagSearchFocus();
-                            })
-                            .Child(string.IsNullOrEmpty(searchQuery)
-                                ? (_searchFocused ? "|" : "Search tags, files, ratings...")
-                                : (_searchFocused ? $"{searchQuery}|" : searchQuery)))
+                    .Child(BuildSearchInput(window, surfaceBg, borderColor, window.DefaultTextColor, textMuted, primary))
                     .Child(
                         Div()
                             .FlexRow()
@@ -471,6 +624,61 @@ public sealed class ShellView : IRender
                     .TextColor(textMuted)
                     .Child(StatusText(filtered))
                     .Child($"SharpGpui · {window.PlatformWindow.RenderBackend.Name}"));
+    }
+
+    private Div BuildSearchInput(
+        Window window,
+        Hsla surfaceBg,
+        Hsla borderColor,
+        Hsla textColor,
+        Hsla textMuted,
+        Hsla primary)
+    {
+        var focusHandle = _searchFocusHandle ??= window.NewFocusHandle();
+        var input = Div()
+            .FlexRow()
+            .ItemsCenter()
+            .Px(10)
+            .Py(4)
+            .W(260)
+            .Rounded(5)
+            .Bg(surfaceBg)
+            .Border(1)
+            .When(_searchFocused, d => d.BorderColor(primary))
+            .When(!_searchFocused, d => d.BorderColor(borderColor))
+            .TextSize(12)
+            .CursorPointer()
+            .Focusable(focusHandle);
+
+        input.OnMouseDown(evt => MoveSearchCaret(window, evt.Position, input, evt.Modifiers.Shift));
+        input.OnDrag(evt => MoveSearchCaret(window, evt.Position, input, extendSelection: true));
+        input.OnClick(() =>
+        {
+            _searchFocused = true;
+            _sidebar.ClearTagSearchFocus();
+            window.Focus(focusHandle);
+        });
+        input.Child(TextInputRenderer.Render(
+            _searchEditor,
+            _searchFocused,
+            "Search tags, files, ratings...",
+            textColor,
+            textMuted,
+            primary.Alpha(0.28f),
+            primary,
+            12).FlexGrow());
+        return input;
+    }
+
+    private void MoveSearchCaret(Window window, Point position, Div input, bool extendSelection)
+    {
+        var caret = TextInputRenderer.CaretPositionAt(
+            window,
+            _searchEditor,
+            position.X - input.Bounds.Left - 10,
+            12);
+        _searchEditor.SetCaret(caret, extendSelection);
+        window.Refresh();
     }
 
     private string StatusText(List<FileEntry> filtered) => _navigation.ActiveSection switch

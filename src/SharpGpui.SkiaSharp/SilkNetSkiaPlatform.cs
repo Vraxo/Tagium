@@ -18,7 +18,7 @@ namespace SharpGpui.SkiaSharp;
 /// Silk.NET-backed <see cref="IPlatformWindow"/> that displays a <see cref="SkiaRenderBackend"/>
 /// surface in a real native OS window with live mouse, scroll, keyboard, and resize events.
 /// </summary>
-public sealed class SilkNetSkiaWindow : IPlatformWindow
+public sealed class SilkNetSkiaWindow : ITextInputPlatformWindow
 {
     private const int ScaleToMonitorHint = 0x0002200C;
 
@@ -32,7 +32,7 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
     private uint _vao;
     private uint _vbo;
     private uint _program;
-    private bool _needsRedraw = true;
+    private volatile bool _needsRedraw = true;
     private bool _disposed;
     private Size _viewportSize;
     private float _scaleFactor = 1f;
@@ -69,7 +69,23 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
     public event Action<MouseMoveEvent>? MouseMove;
     public event Action<ScrollWheelEvent>? ScrollWheel;
     public event Action<KeyDownEvent>? KeyDown;
+    public event Action<TextInputEvent>? TextInput;
+    public event Action<KeyUpEvent>? KeyUp;
     public event Action? Closed;
+
+    public string? ClipboardText
+    {
+        get => PrimaryKeyboard?.ClipboardText;
+        set
+        {
+            if (PrimaryKeyboard is { } keyboard)
+            {
+                keyboard.ClipboardText = value ?? string.Empty;
+            }
+        }
+    }
+
+    private IKeyboard? PrimaryKeyboard => _input?.Keyboards.FirstOrDefault();
 
     public SilkNetSkiaWindow(GpuiWindowOptions options)
     {
@@ -151,6 +167,10 @@ public sealed class SilkNetSkiaWindow : IPlatformWindow
         {
             keyboard.KeyDown += (_, key, _) =>
                 KeyDown?.Invoke(new KeyDownEvent(new Keystroke(key.ToString(), CurrentModifiers()), false));
+            keyboard.KeyUp += (_, key, _) =>
+                KeyUp?.Invoke(new KeyUpEvent(new Keystroke(key.ToString(), CurrentModifiers())));
+            keyboard.KeyChar += (_, character) =>
+                TextInput?.Invoke(new TextInputEvent(character.ToString(), CurrentModifiers()));
         }
 
         _needsRedraw = true;

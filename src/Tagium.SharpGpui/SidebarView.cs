@@ -21,9 +21,15 @@ public sealed class SidebarView
     private IReadOnlyList<LibraryRoot> _roots = [];
     private IReadOnlyList<Tag> _tags = [];
     private List<FolderNode> _folderRoots = [];
+    private readonly TextEditingState _tagFilterEditor = new();
+    private FocusHandle? _tagSearchFocusHandle;
     private bool _tagSearchOpen;
     private bool _tagSearchFocused;
-    private string _tagFilter = "";
+
+    public bool IsTagSearchOpen => _tagSearchOpen;
+    public bool IsTagSearchFocused => _tagSearchFocused;
+    internal FocusHandle? TagSearchFocusHandle => _tagSearchFocusHandle;
+    private string TagFilter => _tagFilterEditor.Text;
 
     public SidebarView(
         FileRepository? filesRepo,
@@ -50,6 +56,8 @@ public sealed class SidebarView
     }
 
     public void ClearTagSearchFocus() => _tagSearchFocused = false;
+
+    public void SetTagSearchFocus(bool focused) => _tagSearchFocused = focused;
 
     private void NotifyTagSearchActivated() => TagSearchActivated?.Invoke();
 
@@ -208,16 +216,12 @@ public sealed class SidebarView
         _navigation.SelectTag(tag);
     }
 
-    private IReadOnlyList<Tag> FilteredSidebarTags => string.IsNullOrWhiteSpace(_tagFilter)
+    private IReadOnlyList<Tag> FilteredSidebarTags => string.IsNullOrWhiteSpace(TagFilter)
         ? _tags
         : TagOrdering.ByShortestName(_tags.Where(tag =>
-            tag.Name.Contains(_tagFilter.Trim(), StringComparison.OrdinalIgnoreCase)));
+            tag.Name.Contains(TagFilter.Trim(), StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>
-    /// Handles the sidebar's simulated text input. GPUI has no HTML input element,
-    /// so the same key contract is kept here while the main library search remains
-    /// independent.
-    /// </summary>
+    /// <summary>Handles navigation, selection, deletion, clipboard, and undo shortcuts.</summary>
     public bool HandleTagSearchKeyDown(Window window, KeyDownEvent evt)
     {
         if (!_tagSearchFocused)
@@ -225,61 +229,98 @@ public sealed class SidebarView
             return false;
         }
 
-        var key = evt.Keystroke.Key;
-        if (key == "Escape")
+        if (evt.Keystroke.Key == "Escape")
         {
             _tagSearchOpen = false;
             _tagSearchFocused = false;
-            _tagFilter = "";
+            _tagFilterEditor.Reset("");
+            window.Focus(null);
             window.Refresh();
             return true;
         }
 
-        if (key == "Backspace")
+        // Tab is focus navigation owned by ShellView, not text insertion.
+        if (evt.Keystroke.Key == "Tab")
         {
-            if (_tagFilter.Length > 0)
-            {
-                _tagFilter = _tagFilter[..^1];
-                window.Refresh();
-            }
-            return true;
+            return false;
         }
 
-        if (key == "Space")
+        var result = _tagFilterEditor.HandleKeyDown(evt, window.PlatformWindow as ITextClipboard);
+        if (result == TextEditKeyResult.NotHandled && window.PlatformWindow is not ITextInputPlatformWindow)
         {
-            _tagFilter += " ";
-            window.Refresh();
-            return true;
+            var key = evt.Keystroke.Key;
+            var legacyText = key == "Space"
+                ? " "
+                : key.Length == 1 ? evt.Keystroke.Modifiers.Shift ? key : key.ToLowerInvariant() : null;
+            _tagFilterEditor.InsertText(legacyText);
         }
-
-        if (key.Length == 1)
-        {
-            var ch = evt.Keystroke.Modifiers.Shift ? key : key.ToLowerInvariant();
-            _tagFilter += ch;
-            window.Refresh();
-        }
+        window.Refresh();
+        // Keep the sidebar input modal to the keyboard while it has focus, as before.
         return true;
     }
 
-    private void ToggleTagSearch()
+    public bool HandleTagSearchTextInput(Window window, TextInputEvent evt)
+    {
+        if (!_tagSearchFocused)
+        {
+            return false;
+        }
+
+        if ((evt.Modifiers.Control || evt.Modifiers.Platform) && !evt.Modifiers.Alt)
+        {
+            return true;
+        }
+
+        _tagFilterEditor.InsertText(evt.Text);
+        window.Refresh();
+        return true;
+    }
+
+    public void FocusTagSearch(Window window)
+    {
+        _tagSearchOpen = true;
+        _tagSearchFocused = true;
+        _tagSearchFocusHandle ??= window.NewFocusHandle();
+        window.Focus(_tagSearchFocusHandle);
+        NotifyTagSearchActivated();
+        window.Refresh();
+    }
+
+    private void ToggleTagSearch(Window? window)
     {
         _tagSearchOpen = !_tagSearchOpen;
         _tagSearchFocused = _tagSearchOpen;
         if (_tagSearchOpen)
         {
+            if (window is not null)
+            {
+                _tagSearchFocusHandle ??= window.NewFocusHandle();
+                window.Focus(_tagSearchFocusHandle);
+            }
             NotifyTagSearchActivated();
         }
-        if (!_tagSearchOpen)
+        else
         {
-            _tagFilter = "";
+            _tagFilterEditor.Reset("");
+            if (window is not null && _tagSearchFocusHandle is not null && window.IsFocused(_tagSearchFocusHandle))
+            {
+                window.Focus(null);
+            }
         }
+        window?.Refresh();
     }
 
-    private void ClearTagFilter()
+    private void ClearTagFilter(Window? window)
     {
-        _tagFilter = "";
+        _tagFilterEditor.Reset("");
         _tagSearchFocused = true;
+        if (window is not null)
+        {
+            _tagSearchFocusHandle ??= window.NewFocusHandle();
+            window.Focus(_tagSearchFocusHandle);
+        }
         NotifyTagSearchActivated();
+        window?.Refresh();
     }
 
     public Div Render(
@@ -292,7 +333,8 @@ public sealed class SidebarView
         Hsla textColor,
         Hsla textMuted,
         Hsla primary,
-        Hsla primaryTint)
+        Hsla primaryTint,
+        Window? window = null)
     {
         var palette = new SidebarPalette(
             Panel: panelBg,
@@ -330,8 +372,8 @@ public sealed class SidebarView
         }
 
         sidebar.Child(_navigation.CurrentView == AppView.Folders
-            ? BuildFolderSidebar(style, palette)
-            : BuildTagSidebar(style, palette));
+            ? BuildFolderSidebar(style, palette, window)
+            : BuildTagSidebar(style, palette, window));
         return sidebar;
     }
 
@@ -440,13 +482,14 @@ public sealed class SidebarView
         return row;
     }
 
-    private Div BuildTagSidebar(InterfaceStyle style, SidebarPalette c)
+    private Div BuildTagSidebar(InterfaceStyle style, SidebarPalette c, Window? window)
     {
         var header = BuildSidebarHeader(
             style == InterfaceStyle.Classic ? "Tags" : "Filters",
             style,
             c,
-            withTagSearch: true);
+            withTagSearch: true,
+            window: window);
         var list = Div()
             .FlexCol()
             .FlexGrow()
@@ -485,7 +528,7 @@ public sealed class SidebarView
             list.Child(BuildTagRow(tag, style, c));
         }
 
-        if (!string.IsNullOrWhiteSpace(_tagFilter) && filteredTags.Count == 0)
+        if (!string.IsNullOrWhiteSpace(TagFilter) && filteredTags.Count == 0)
         {
             list.Child(Div()
                 .FlexRow()
@@ -509,7 +552,7 @@ public sealed class SidebarView
             .Child(list);
     }
 
-    private Div BuildFolderSidebar(InterfaceStyle style, SidebarPalette c)
+    private Div BuildFolderSidebar(InterfaceStyle style, SidebarPalette c, Window? window)
     {
         var root = Div()
             .FlexCol()
@@ -517,7 +560,7 @@ public sealed class SidebarView
             .WFull()
             .Bg(c.Panel)
             .TextColor(c.Text)
-            .Child(BuildSidebarHeader("Folders", style, c, withTagSearch: false));
+            .Child(BuildSidebarHeader("Folders", style, c, withTagSearch: false, window: window));
         var list = Div()
             .FlexCol()
             .FlexGrow()
@@ -553,7 +596,8 @@ public sealed class SidebarView
         string title,
         InterfaceStyle style,
         SidebarPalette c,
-        bool withTagSearch)
+        bool withTagSearch,
+        Window? window)
     {
         var classic = style == InterfaceStyle.Classic;
         var windows = style == InterfaceStyle.Windows11;
@@ -598,18 +642,18 @@ public sealed class SidebarView
             .FontSemiBold()
             .TextColor(titleColor)
             .Child(displayTitle));
-        row.Child(BuildTagSearchToggle(style, c));
+        row.Child(BuildTagSearchToggle(style, c, window));
         header.Child(row);
 
         if (_tagSearchOpen)
         {
             header.Child(Div().H(8));
-            header.Child(BuildTagSearchInput(style, c));
+            header.Child(BuildTagSearchInput(style, c, window));
         }
         return header;
     }
 
-    private Div BuildTagSearchToggle(InterfaceStyle style, SidebarPalette c)
+    private Div BuildTagSearchToggle(InterfaceStyle style, SidebarPalette c, Window? window)
     {
         var open = _tagSearchOpen;
         return Div()
@@ -623,11 +667,11 @@ public sealed class SidebarView
             .BorderColor(open ? c.Border : Hsla.Transparent)
             .When(open, d => d.Bg(c.Surface).TextColor(c.Text))
             .When(!open, d => d.TextColor(c.Muted))
-            .OnClick(ToggleTagSearch)
+            .OnClick(() => ToggleTagSearch(window))
             .Child(open ? "×" : "⌕");
     }
 
-    private Div BuildTagSearchInput(InterfaceStyle style, SidebarPalette c)
+    private Div BuildTagSearchInput(InterfaceStyle style, SidebarPalette c, Window? window)
     {
         var windows = style == InterfaceStyle.Windows11;
         var mac = style == InterfaceStyle.MacOS;
@@ -646,11 +690,37 @@ public sealed class SidebarView
                 : windows ? FluentLayer2(c) : mac ? c.Surface : c.Background)
             .PL(9)
             .PR(4)
-            .OnClick(() =>
+            .CursorPointer();
+
+        if (window is not null)
+        {
+            _tagSearchFocusHandle ??= window.NewFocusHandle();
+            input.Focusable(_tagSearchFocusHandle);
+        }
+        input.OnMouseDown(evt =>
+        {
+            if (window is not null)
             {
-                _tagSearchFocused = true;
-                NotifyTagSearchActivated();
-            });
+                MoveTagSearchCaret(window, evt.Position, input, evt.Modifiers.Shift, fontSize);
+            }
+        });
+        input.OnDrag(evt =>
+        {
+            if (window is not null)
+            {
+                MoveTagSearchCaret(window, evt.Position, input, true, fontSize);
+            }
+        });
+        input.OnClick(() =>
+        {
+            _tagSearchFocused = true;
+            if (window is not null)
+            {
+                _tagSearchFocusHandle ??= window.NewFocusHandle();
+                window.Focus(_tagSearchFocusHandle);
+            }
+            NotifyTagSearchActivated();
+        });
 
         input.Child(Div()
             .W(10)
@@ -661,16 +731,16 @@ public sealed class SidebarView
             .Child("⌕"));
         input.Child(Div().W(9));
 
-        var hasFilter = !string.IsNullOrEmpty(_tagFilter);
-        var shownText = hasFilter
-            ? _tagFilter + (_tagSearchFocused ? "|" : "")
-            : _tagSearchFocused ? "|" : "Filter tags...";
-        input.Child(Div()
-            .FlexGrow()
-            .OverflowHidden()
-            .TextSize(fontSize)
-            .TextColor(hasFilter ? c.Text : c.Muted)
-            .Child(shownText));
+        var hasFilter = TagFilter.Length > 0;
+        input.Child(TextInputRenderer.Render(
+            _tagFilterEditor,
+            _tagSearchFocused,
+            "Filter tags...",
+            c.Text,
+            c.Muted,
+            c.Primary.Alpha(0.25f),
+            c.Primary,
+            fontSize).FlexGrow());
         input.Child(Div().W(4));
 
         var clear = Div()
@@ -685,10 +755,27 @@ public sealed class SidebarView
             .Child("×");
         if (hasFilter)
         {
-            clear.OnClick(ClearTagFilter);
+            clear.OnClick(() => ClearTagFilter(window));
         }
         input.Child(clear);
         return input;
+    }
+
+    private void MoveTagSearchCaret(
+        Window window,
+        Point position,
+        Div input,
+        bool extendSelection,
+        float fontSize)
+    {
+        // Padding + search icon + its gap place the editable text 28px from the left edge.
+        var caret = TextInputRenderer.CaretPositionAt(
+            window,
+            _tagFilterEditor,
+            position.X - input.Bounds.Left - 28,
+            fontSize);
+        _tagFilterEditor.SetCaret(caret, extendSelection);
+        window.Refresh();
     }
 
     private static void SetListPadding(Div list, InterfaceStyle style, SidebarPalette c)

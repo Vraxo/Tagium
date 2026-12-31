@@ -5,9 +5,9 @@ namespace SharpGpui.SkiaSharp;
 /// paint, and Skia rasterization pipeline without requiring a native OS window handle.
 /// Replace or wrap with a Win32/GLFW/SDL native window host for interactive display.
 /// </summary>
-public sealed class HeadlessSkiaWindow : IPlatformWindow
+public sealed class HeadlessSkiaWindow : ITextInputPlatformWindow
 {
-    private readonly SkiaRenderBackend _backend;
+    private SkiaRenderBackend? _backend;
     private Size _viewportSize;
     private float _scaleFactor;
 
@@ -15,8 +15,13 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
     public float ScaleFactor => _scaleFactor;
     public string Title { get; set; }
     public WindowAppearance Appearance { get; set; }
-    public IRenderBackend RenderBackend => _backend;
-    public SkiaRenderBackend SkiaBackend => _backend;
+    public IRenderBackend RenderBackend => Backend;
+    public SkiaRenderBackend SkiaBackend => Backend;
+
+    private SkiaRenderBackend Backend => _backend ??= new SkiaRenderBackend(
+        (int)_viewportSize.Width,
+        (int)_viewportSize.Height,
+        _scaleFactor);
 
     public event Action? FrameRequested;
     public event Action<Size, float>? Resized;
@@ -25,7 +30,11 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
     public event Action<MouseMoveEvent>? MouseMove;
     public event Action<ScrollWheelEvent>? ScrollWheel;
     public event Action<KeyDownEvent>? KeyDown;
+    public event Action<TextInputEvent>? TextInput;
+    public event Action<KeyUpEvent>? KeyUp;
     public event Action? Closed;
+
+    public string? ClipboardText { get; set; } = string.Empty;
 
     public HeadlessSkiaWindow(WindowOptions options, float scaleFactor = 1f)
     {
@@ -33,7 +42,6 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
         Appearance = options.Appearance;
         _viewportSize = new Size(options.Width, options.Height);
         _scaleFactor = scaleFactor;
-        _backend = new SkiaRenderBackend((int)options.Width, (int)options.Height, scaleFactor);
     }
 
     public void RequestFrame() => FrameRequested?.Invoke();
@@ -42,6 +50,10 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
     {
         _viewportSize = new Size(width, height);
         _scaleFactor = scaleFactor;
+        if (_backend is not null)
+        {
+            _backend.Resize((int)width, (int)height, scaleFactor);
+        }
         Resized?.Invoke(_viewportSize, scaleFactor);
     }
 
@@ -60,9 +72,15 @@ public sealed class HeadlessSkiaWindow : IPlatformWindow
     public void SimulateKeyDown(Keystroke keystroke) =>
         KeyDown?.Invoke(new KeyDownEvent(keystroke, false));
 
+    public void SimulateKeyUp(Keystroke keystroke) =>
+        KeyUp?.Invoke(new KeyUpEvent(keystroke));
+
+    public void SimulateTextInput(string text, Modifiers modifiers = default) =>
+        TextInput?.Invoke(new TextInputEvent(text, modifiers));
+
     public void Close() => Closed?.Invoke();
 
-    public void Dispose() => _backend.Dispose();
+    public void Dispose() => _backend?.Dispose();
 }
 
 /// <summary>
